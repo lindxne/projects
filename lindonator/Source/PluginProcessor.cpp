@@ -35,7 +35,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout LindonatorProcessor::createL
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
     params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "state", 1 }, "State", stateNames, 0));
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "dose", 1 }, "Dose",
-                                                                   juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 40.0f,
+                                                                   juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f,
                                                                    juce::AudioParameterFloatAttributes().withLabel ("%")));
     params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "tuning", 1 }, "Tuning", tuningChoices(), 0));
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "mix", 1 }, "Mix",
