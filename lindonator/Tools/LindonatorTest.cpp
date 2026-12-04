@@ -32,7 +32,7 @@ static float render (LindonatorProcessor& p, double sr, int block, double second
                 phase += 220.0 / sr;
                 x = 0.25f * (float) std::sin (juce::MathConstants<double>::twoPi * phase) + 0.1f * (rng.nextFloat() * 2.0f - 1.0f);
                 if (((pos + i) % (int) (sr / 2)) < 200)
-                    x += 0.7f; // clicks / transients
+                    x += 0.6f; // clicks / transients
             }
             buf.setSample (0, i, x);
             buf.setSample (1, i, x * 0.8f);
