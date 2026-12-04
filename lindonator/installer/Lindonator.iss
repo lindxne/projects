@@ -22,8 +22,5 @@ UninstallDisplayName=Lindonator VST3
 [Files]
 Source: "..\dist\Lindonator.vst3\*"; DestDir: "{commoncf64}\VST3\Lindonator.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{commoncf64}\VST3\Lindonator.vst3"
-
 [Messages]
 FinishedLabel=Lindonator установлен в C:\Program Files\Common Files\VST3.%n%nFL Studio: Options → Manage plugins → Find installed plugins (Rescan). Lindonator появится в разделе Effects.
