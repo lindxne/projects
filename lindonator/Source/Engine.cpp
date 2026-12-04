@@ -22,7 +22,6 @@ void Engine::prepare (double sampleRate, int maxBlockSize)
 {
     sr = sampleRate;
     fadeStep = (float) (1.0 / (0.02 * sr));
-    smoothCoef = (float) (1.0 - std::exp (-(double) subBlock / (0.12 * sr)));
 
     psWindow = (float) (0.05 * sr);
     for (auto& l : psLine)
@@ -130,8 +129,9 @@ void Engine::process (float* left, float* right, int numSamples, const EnginePar
         }
         else
         {
+            const float coef = (float) (1.0 - std::exp (-(double) n / (0.12 * sr)));
             for (size_t i = 0; i < cur.v.size(); ++i)
-                cur.v[i] += (tgt.v[i] - cur.v[i]) * smoothCoef;
+                cur.v[i] += (tgt.v[i] - cur.v[i]) * coef;
         }
         processSub (left + start, right + start, n);
     }

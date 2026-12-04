@@ -31,7 +31,7 @@ private:
     void updateFilters();
 
     double sr = 44100.0;
-    float fadeStep = 0.001f, smoothCoef = 0.1f;
+    float fadeStep = 0.001f;
     EngineParams cur, tgt;
     bool snap = true;
 
