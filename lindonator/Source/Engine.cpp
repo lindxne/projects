@@ -91,6 +91,7 @@ void Engine::withFader (Fader& f, bool on, float* l, float* r, int n, Fn&& fn)
         f.wasOff = true;
         return;
     }
+    active = true;
 
     const bool resetState = f.wasOff;
     f.wasOff = false;
@@ -171,6 +172,7 @@ void Engine::processSub (float* l, float* r, int n)
     const double beatStart = beat;
     beat += beatInc * n;
 
+    active = false;
     float inPow = 0.0f;
     for (int i = 0; i < n; ++i)
         inPow += l[i] * l[i] + r[i] * r[i];
@@ -232,6 +234,7 @@ void Engine::processSub (float* l, float* r, int n)
         const bool ls = std::abs (cur[LowShelfDb]) > 0.01f, hs = std::abs (cur[HighShelfDb]) > 0.01f;
         if (lpAmt > 0.0f || hpAmt > 0.0f || ls || hs)
         {
+            active = true;
             float* io[2] = { l, r };
             for (int c = 0; c < 2; ++c)
                 for (int i = 0; i < n; ++i)
@@ -370,6 +373,7 @@ void Engine::processSub (float* l, float* r, int n)
             stutEnv = repeating ? juce::jmin (1.0f, stutEnv + envStep) : juce::jmax (0.0f, stutEnv - envStep);
             if (stutEnv > 0.0f)
             {
+                active = true;
                 // the slice started sliceStartDelay samples before the trigger; it keeps receding as we write
                 const int d = juce::jmin (stutLine[0].size() - 8, sliceStartDelay - repeatPos);
                 const float edge = juce::jmin (1.0f, (float) juce::jmin (repeatPos, sliceLen - repeatPos) / 64.0f);
@@ -396,6 +400,7 @@ void Engine::processSub (float* l, float* r, int n)
             echoTime = 0.0f;
         }
         echoActive = true;
+        active = true;
         const float seconds = tgt[EchoSec] > 0.0f ? tgt[EchoSec] : cur[EchoBeats] * (float) (60.0 / bpmNow);
         const float targetTime = juce::jlimit (64.0f, 4.0f * fs, seconds * fs);
         if (echoTime <= 0.0f)
@@ -440,6 +445,7 @@ void Engine::processSub (float* l, float* r, int n)
             std::fill (std::begin (fdnLp), std::end (fdnLp), 0.0f);
         }
         reverbActive = true;
+        active = true;
 
         float gSum = 0.0f;
         for (int k = 0; k < fdnN; ++k)
@@ -501,6 +507,7 @@ void Engine::processSub (float* l, float* r, int n)
     // 12. pump (tempo-synced ducking after the kick transient)
     if (cur[Pump] > 0.001f)
     {
+        active = true;
         for (int i = 0; i < n; ++i)
         {
             const float f = (float) wrap01 ((float) (beatStart + beatInc * i));
@@ -514,6 +521,7 @@ void Engine::processSub (float* l, float* r, int n)
     // 13. width + auto-pan
     if (std::abs (cur[Width] - 1.0f) > 0.001f || cur[PanDepth] > 0.001f)
     {
+        active = true;
         for (int i = 0; i < n; ++i)
         {
             panPhase = wrap01 (panPhase + cur[PanRate] / fs);
@@ -541,6 +549,10 @@ void Engine::processSub (float* l, float* r, int n)
     }
 
     const float g = matchGain * dbToGain (cur[GainDb]);
+    if (g != 1.0f)
+        active = true;
+    if (! active)
+        return;
     if (g != 1.0f)
         for (int i = 0; i < n; ++i)
         {

@@ -33,7 +33,7 @@ private:
     double sr = 44100.0;
     float fadeStep = 0.001f;
     EngineParams cur, tgt;
-    bool snap = true;
+    bool snap = true, active = false;
 
     double beat = 0.0, bpmNow = 120.0;
 
