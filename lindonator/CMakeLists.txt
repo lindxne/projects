@@ -32,9 +32,15 @@ juce_add_plugin(Lindonator
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
 juce_add_binary_data(LindonatorAssets SOURCES
-    Resources/Unbounded-Bold.ttf
     Resources/Manrope-Medium.ttf
-    Resources/Manrope-ExtraBold.ttf)
+    Resources/Manrope-ExtraBold.ttf
+    Resources/Shrikhand-Regular.ttf
+    Resources/LilitaOne-Regular.ttf
+    Resources/DMSerifDisplay-Regular.ttf
+    Resources/GreatVibes-Regular.ttf
+    Resources/Poppins-ExtraBold.ttf
+    Resources/Limelight-Regular.ttf
+    Resources/ArchivoBlack-Regular.ttf)
 
 set(core_sources Source/States.cpp Source/Engine.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
 target_sources(Lindonator PRIVATE ${core_sources})

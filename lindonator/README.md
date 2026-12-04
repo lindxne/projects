@@ -1,27 +1,27 @@
-# Lindonator (trial v0.1)
+# Lindonator (trial v0.2)
 
 VST3 effect for FL Studio (and any VST3 host) that changes how a track *feels* to listen to.
 Pick a **Lindoned** state, turn **DOSE** — the effect escalates through 5 stages.
 
-![Lindonator](docs/screenshots/lindonator-green-stage2.png)
+![Lindonator](docs/screenshots/lindonator-lean-stage4.png)
 
-| State | Vibe | Default A4 |
-|---|---|---|
-| Lindoned Green | slowed, warm, wide, breathing reverb | 432 Hz |
-| Lindoned Drunk | random detune drift, swaying pan, hiccup stutter, muffled | 440 Hz |
-| Lindoned Pills | cotton-wool low-pass, heavy compression, far away | 432 Hz |
-| Lindoned Molly | bright, kick-pumping, chorus shimmer, huge width | 444 Hz |
-| Lindoned Trip | frequency shift, phaser, morphing echoes | 432 Hz |
-| Lindoned K | deep pitch-down, dark endless space, frozen fragments | 432 Hz |
-| Lindoned Rush | faster/higher, bright, compressed, short slap echo | 444 Hz |
-| Lindoned Gas | pulsing "wah-wah" tremolo, ringing echo | 440 Hz |
+Before a state is picked the plugin is a clean grey glass panel and audio passes through untouched.
+
+| State | Look | Vibe | Default A4 |
+|---|---|---|---|
+| Lindoned W\*\*D | olive smoke | slowed, warm, wide, breathing reverb | 432 Hz |
+| Lindoned L\*\*N | purple syrup | drugged & slowed: pitched-down slow-mo, syrupy lows, muffled top, washed reverb, chopped repeats | 432 Hz |
+| Lindoned V\*\*\*A | red label on frosted glass | random detune drift, swaying pan, hiccup stutter, muffled | 440 Hz |
+| Lindoned L\*D | psychedelic marble | frequency shift, phaser, morphing echoes | 432 Hz |
+| Lindoned M\*\*\*Y | pastel tablets | bright, kick-pumping, chorus shimmer, huge width | 444 Hz |
+| Lindoned X\*\*\*X | pharmacy box on wood | cotton-wool low-pass, heavy compression, far away | 432 Hz |
 
 ## Controls
-- **STATE** — 8 tiles on the left.
+- **STATE** — Clean + 6 states on the left.
 - **DOSE** 0–100 % — 0 is bit-transparent; 1–5 buttons jump to each stage. Description of the stage is shown below.
 - **REFERENCE PITCH** — AUTO (state default, fades in with dose), 432 / 440 / 442 / 444 Hz.
 - **MIX**, **OUTPUT**. Built-in loudness matching keeps stages at similar level.
-- 40 host programs (8 states × 5 stages) for preset browsing in FL Studio.
+- 31 host programs (Clean + 6 states × 5 stages) for preset browsing in FL Studio.
 
 ## Install (Windows / FL Studio)
 1. Download `Lindonator-windows` from the GitHub Actions run, unzip.
@@ -38,4 +38,4 @@ lindonator/build/LindonatorTest_artefacts/Release/LindonatorTest          # offl
 lindonator/build/LindonatorShots_artefacts/Release/LindonatorShots docs  # render UI screenshots
 ```
 
-Fonts: Unbounded and Manrope (SIL Open Font License).
+Fonts: Manrope, Shrikhand, Lilita One, DM Serif Display, Great Vibes, Poppins, Limelight, Archivo Black (SIL Open Font License).

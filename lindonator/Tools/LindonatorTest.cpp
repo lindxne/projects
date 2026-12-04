@@ -67,7 +67,7 @@ int main()
             for (int s = 0; s < lnd::numStates; ++s)
                 for (int stage = 0; stage <= lnd::numStages; ++stage)
                 {
-                    setParam (p, "state", (float) s);
+                    setParam (p, "state", (float) (s + 1));
                     setParam (p, "dose", stage * 20.0f);
                     setParam (p, "tuning", (float) ((s + stage) % 5));
                     float rms;
@@ -82,7 +82,7 @@ int main()
             // tails must decay to silence
             float rms;
             bool finite;
-            setParam (p, "state", 5.0f);
+            setParam (p, "state", 4.0f); // L*D: longest tail
             setParam (p, "dose", 100.0f);
             render (p, sr, block, 1.0, rng, false, rms, finite);
             render (p, sr, block, 45.0, rng, true, rms, finite);
@@ -95,6 +95,7 @@ int main()
     {
         LindonatorProcessor p;
         p.prepareToPlay (48000.0, 256);
+        setParam (p, "state", 1.0f);
         setParam (p, "dose", 0.0f);
         setParam (p, "tuning", 2.0f); // 440 Hz -> no pitch change
         juce::AudioBuffer<float> buf (2, 256);
@@ -126,7 +127,7 @@ int main()
         juce::MemoryBlock mb;
         a.getStateInformation (mb);
         b.setStateInformation (mb.getData(), (int) mb.getSize());
-        CHECK (b.getStateIndex() == 6 && std::abs (b.getDose01() - 0.73f) < 1e-3f && b.getTuningHz() == 442.0f, "state round trip");
+        CHECK (b.getStateIndex() == 5 && std::abs (b.getDose01() - 0.73f) < 1e-3f && b.getTuningHz() == 442.0f, "state round trip");
     }
 
     std::printf (failures == 0 ? "ALL TESTS PASSED\n" : "%d FAILURES\n", failures);

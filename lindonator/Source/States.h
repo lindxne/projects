@@ -8,13 +8,11 @@ namespace lnd
 enum class State
 {
     Green,
-    Drunk,
-    Pills,
-    Molly,
+    Lean,
+    Alco,
     Trip,
-    K,
-    Rush,
-    Gas,
+    Molly,
+    Pills,
     Count
 };
 
@@ -23,12 +21,15 @@ constexpr int numStages = 5;
 
 struct StateInfo
 {
-    const char* name;      // short name shown after "LINDONED"
+    const char* name;      // masked short name shown after "LINDONED"
     const char* subtitle;  // Russian
     juce::uint32 colour;
     float defaultTuningHz; // used by tuning "Auto"
     const char* stages[numStages];
 };
+
+// stateIndex -1 = no preset (clean, transparent).
+constexpr int noState = -1;
 
 const StateInfo& stateInfo (int index);
 juce::String stateDisplayName (int index);

@@ -28,7 +28,7 @@ float LindonatorProcessor::tuningHzForIndex (int index)
 
 juce::AudioProcessorValueTreeState::ParameterLayout LindonatorProcessor::createLayout()
 {
-    juce::StringArray stateNames;
+    juce::StringArray stateNames { lnd::stateDisplayName (lnd::noState) };
     for (int i = 0; i < lnd::numStates; ++i)
         stateNames.add (lnd::stateDisplayName (i));
 
@@ -65,7 +65,7 @@ bool LindonatorProcessor::isBusesLayoutSupported (const BusesLayout& layouts) co
     return layouts.getMainInputChannelSet() == out;
 }
 
-int LindonatorProcessor::getStateIndex() const { return (int) stateParam->load(); }
+int LindonatorProcessor::getStateIndex() const { return (int) stateParam->load() - 1; }
 float LindonatorProcessor::getDose01() const { return doseParam->load() * 0.01f; }
 float LindonatorProcessor::getTuningHz() const { return tuningHzForIndex ((int) tuningParam->load()); }
 
@@ -133,17 +133,20 @@ void LindonatorProcessor::setCurrentProgram (int index)
 {
     index = juce::jlimit (0, getNumPrograms() - 1, index);
     currentProgram = index;
-    const int state = index / lnd::numStages;
-    const int stage = index % lnd::numStages + 1;
+    const int choice = index == 0 ? 0 : (index - 1) / lnd::numStages + 1;
+    const int stage = index == 0 ? 0 : (index - 1) % lnd::numStages + 1;
     if (auto* p = apvts.getParameter ("state"))
-        p->setValueNotifyingHost (p->convertTo0to1 ((float) state));
-    if (auto* p = apvts.getParameter ("dose"))
+        p->setValueNotifyingHost (p->convertTo0to1 ((float) choice));
+    if (stage > 0)
+        if (auto* p = apvts.getParameter ("dose"))
         p->setValueNotifyingHost (p->convertTo0to1 ((float) stage * 100.0f / (float) lnd::numStages));
 }
 
 const juce::String LindonatorProcessor::getProgramName (int index)
 {
-    return lnd::stateDisplayName (index / lnd::numStages) + " " + juce::String (index % lnd::numStages + 1);
+    if (index <= 0)
+        return lnd::stateDisplayName (lnd::noState);
+    return lnd::stateDisplayName ((index - 1) / lnd::numStages) + " " + juce::String ((index - 1) % lnd::numStages + 1);
 }
 
 void LindonatorProcessor::getStateInformation (juce::MemoryBlock& destData)

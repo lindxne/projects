@@ -6,22 +6,51 @@ namespace lnd::ui
 {
 struct Fonts
 {
-    juce::Typeface::Ptr display, text, bold;
+    juce::Typeface::Ptr manrope, manropeBold, shrikhand, lilita, dmSerif, vibes, poppins, limelight, archivo;
     static Fonts& get();
-    juce::Font displayFont (float h) const { return juce::Font (juce::FontOptions (display).withHeight (h)); }
-    juce::Font textFont (float h) const { return juce::Font (juce::FontOptions (text).withHeight (h)); }
-    juce::Font boldFont (float h) const { return juce::Font (juce::FontOptions (bold).withHeight (h)); }
+    static juce::Font make (juce::Typeface::Ptr t, float h) { return juce::Font (juce::FontOptions (t).withHeight (h)); }
 };
 
-juce::Colour stateColour (int state, float time);
+struct Surface
+{
+    juce::Colour fill, line, text, dim, accent, onAccent;
+    float lineWidth = 1.0f;
+    bool visible = true;
+};
+
+// Visual identity of one state (or the clean glass look for noState).
+struct Theme
+{
+    Surface side, centre;
+    float radius = 12.0f;
+    juce::Typeface::Ptr title, label;
+    juce::Colour titleFill, titleStroke, titleShadow, ink, knobInk;
+    bool labelBelow = false;
+    float titleHeight = 100.0f, titleStroke_ = 0.0f, titleSkew = 0.0f, titleScaleX = 1.0f;
+};
+
+const Theme& themeFor (int state);
+
+class Backdrop
+{
+public:
+    void update (int state, float time);
+    const juce::Image& image() const { return img; }
+    const juce::Image& titleTexture() const { return titleTex; }
+    static juce::Image render (int state, int w, int h, float time, int seed = 0);
+
+private:
+    juce::Image img, titleTex;
+    int forState = -100;
+    float lastTime = -1.0f;
+};
 
 class LookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    LookAndFeel();
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float start, float end, juce::Slider&) override;
-    juce::Colour accent = juce::Colours::white;
-    float level = 0.0f, time = 0.0f;
+    int state = noState, stage = 0;
+    float time = 0.0f;
 };
 
 class MainView : public juce::Component, private juce::Timer
@@ -42,21 +71,25 @@ public:
 private:
     void timerCallback() override;
     void paintBackground (juce::Graphics&);
+    void paintPanels (juce::Graphics&);
     void paintHeader (juce::Graphics&);
     void paintStates (juce::Graphics&);
     void paintCentre (juce::Graphics&);
-    void paintEngine (juce::Graphics&);
+    void paintControls (juce::Graphics&);
 
-    juce::Rectangle<float> stateTile (int i) const;
+    juce::Rectangle<float> stateRow (int i) const; // 0 = clean, 1..numStates
     juce::Rectangle<float> stageButton (int i) const;
     juce::Rectangle<float> tuningSegment (int i) const;
 
     LindonatorProcessor& proc;
     LookAndFeel lnf;
+    Backdrop backdrop;
+    std::array<juce::Image, numStates + 1> thumbs;
+    juce::Image grain;
     juce::Slider dose, mix, output;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> doseAtt, mixAtt, outAtt;
     std::unique_ptr<juce::ParameterAttachment> stateAtt, tuningAtt;
-    int stateIndex = 0, tuningIndex = 0, hoverState = -1, hoverStage = -1, hoverTuning = -1;
+    int stateIndex = noState, tuningIndex = 0, hoverRow = -1, hoverStage = -1, hoverTuning = -1;
     float time = 0.0f, level = 0.0f;
 };
 } // namespace lnd::ui
