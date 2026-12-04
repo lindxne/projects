@@ -1,4 +1,4 @@
-; Windows installer: puts Lindonator.vst3 into the standard VST3 folder that FL Studio scans.
+﻿; Windows installer: puts Lindonator.vst3 into the standard VST3 folder that FL Studio scans.
 #define AppVersion "0.2.0"
 
 [Setup]
