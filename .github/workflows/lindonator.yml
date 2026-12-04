@@ -44,7 +44,25 @@ jobs:
           mkdir -p dist
           cp -R build/Lindonator_artefacts/Release/VST3/Lindonator.vst3 dist/
           if [ "$RUNNER_OS" = "macOS" ]; then cp -R build/Lindonator_artefacts/Release/AU/Lindonator.component dist/; fi
+      - name: Validate (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          curl -sSL -o pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip
+          unzip -q pv.zip -d pv
+          ./pv/pluginval.exe --strictness-level 5 --validate-in-process --skip-gui-tests dist/Lindonator.vst3
+      - name: Installer (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install innosetup -y --no-progress
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" installer/Lindonator.iss
       - uses: actions/upload-artifact@v4
         with:
           name: Lindonator-${{ matrix.name }}
           path: lindonator/dist
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Lindonator-Setup-windows
+          path: lindonator/dist-installer/Lindonator-Setup.exe

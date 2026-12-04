@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
-project(Lindonator VERSION 0.1.0)
+project(Lindonator VERSION 0.2.0)
 
 set(CMAKE_CXX_STANDARD 17)
+# static MSVC runtime: the plugin loads on machines without the VC++ redistributable
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
 
