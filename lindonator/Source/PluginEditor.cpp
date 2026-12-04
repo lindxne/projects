@@ -109,7 +109,7 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int 
     }
 
     const auto tip = c.getPointOnCircumference (br - (big ? 14.0f : 5.0f), angle);
-    const auto tip2 = c.getPointOnCircumference (br * (big ? 0.6f : 0.45f), angle);
+    const auto tip2 = c.getPointOnCircumference (br * (big ? 0.74f : 0.45f), angle);
     g.setColour (textMain);
     g.drawLine ({ tip2, tip }, big ? 4.0f : 2.5f);
     juce::ignoreUnused (s);
