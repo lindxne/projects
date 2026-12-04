@@ -73,6 +73,7 @@ void Engine::reset()
     stutEnv = compEnv = inEnv = outEnv = 0.0f;
     matchGain = 1.0f;
     lastGrid = -1;
+    stutFilled = 0;
     lastLp = lastHp = -1.0f;
     lastLs = lastHs = -100.0f;
     snap = true;
@@ -344,6 +345,7 @@ void Engine::processSub (float* l, float* r, int n)
         {
             stutLine[0].push (l[i]);
             stutLine[1].push (r[i]);
+            stutFilled = juce::jmin (stutFilled + 1, stutLine[0].size());
 
             const long long grid = (long long) std::floor ((beatStart + beatInc * i) * 2.0);
             if (grid != lastGrid)
@@ -356,7 +358,7 @@ void Engine::processSub (float* l, float* r, int n)
                 }
                 else if (repeating)
                     repeating = false;
-                else if (prob > 0.001f && rng.nextFloat() < prob)
+                else if (prob > 0.001f && stutFilled >= sliceLen && rng.nextFloat() < prob)
                 {
                     repeating = true;
                     repeatsLeft = rng.nextInt (3);
