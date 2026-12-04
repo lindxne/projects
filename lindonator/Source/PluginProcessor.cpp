@@ -151,7 +151,9 @@ const juce::String LindonatorProcessor::getProgramName (int index)
 
 void LindonatorProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = apvts.copyState().createXml())
+    auto state = apvts.copyState();
+    state.setProperty ("schema", 2, nullptr);
+    if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
 
@@ -159,7 +161,18 @@ void LindonatorProcessor::setStateInformation (const void* data, int sizeInBytes
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (apvts.state.getType()))
-            apvts.replaceState (juce::ValueTree::fromXml (*xml));
+        {
+            auto tree = juce::ValueTree::fromXml (*xml);
+            if ((int) tree.getProperty ("schema", 1) < 2)
+            {
+                // v0.1 order: Green, Drunk, Pills, Molly, Trip, K, Rush, Gas -> v0.2 choices (0 = Clean)
+                static const int remap[] = { 1, 3, 6, 5, 4, 2, 0, 0 };
+                auto param = tree.getChildWithProperty ("id", "state");
+                if (param.isValid())
+                    param.setProperty ("value", remap[juce::jlimit (0, 7, (int) param.getProperty ("value"))], nullptr);
+            }
+            apvts.replaceState (tree);
+        }
 }
 
 juce::AudioProcessorEditor* LindonatorProcessor::createEditor() { return new LindonatorEditor (*this); }

@@ -128,6 +128,17 @@ int main()
         a.getStateInformation (mb);
         b.setStateInformation (mb.getData(), (int) mb.getSize());
         CHECK (b.getStateIndex() == 5 && std::abs (b.getDose01() - 0.73f) < 1e-3f && b.getTuningHz() == 442.0f, "state round trip");
+    {
+        // v0.1 project (no schema): old index 5 = K must load as L**N
+        LindonatorProcessor c;
+        auto tree = c.apvts.copyState();
+        tree.getChildWithProperty ("id", "state").setProperty ("value", 5, nullptr);
+        juce::MemoryBlock legacy;
+        juce::AudioProcessor::copyXmlToBinary (*tree.createXml(), legacy);
+        LindonatorProcessor d;
+        d.setStateInformation (legacy.getData(), (int) legacy.getSize());
+        CHECK (d.getStateIndex() == (int) lnd::State::Lean, "v0.1 state migration");
+    }
     }
 
     std::printf (failures == 0 ? "ALL TESTS PASSED\n" : "%d FAILURES\n", failures);
