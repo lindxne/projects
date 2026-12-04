@@ -394,7 +394,7 @@ void Engine::processSub (float* l, float* r, int n)
             echoTime = 0.0f;
         }
         echoActive = true;
-        const float seconds = cur[EchoSec] > 0.0f ? cur[EchoSec] : cur[EchoBeats] * (float) (60.0 / bpmNow);
+        const float seconds = tgt[EchoSec] > 0.0f ? tgt[EchoSec] : cur[EchoBeats] * (float) (60.0 / bpmNow);
         const float targetTime = juce::jlimit (64.0f, 4.0f * fs, seconds * fs);
         if (echoTime <= 0.0f)
             echoTime = targetTime;
