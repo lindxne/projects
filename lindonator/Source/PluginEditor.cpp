@@ -435,7 +435,10 @@ void MainView::mouseUp (const juce::MouseEvent& ev)
     for (int i = 0; i < numStages; ++i)
         if (stageButton (i).contains (p))
         {
-            dose.setValue ((double) (i + 1) * 100.0 / numStages, juce::sendNotificationSync);
+            auto* prm = proc.apvts.getParameter ("dose");
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->convertTo0to1 ((float) (i + 1) * 100.0f / (float) numStages));
+            prm->endChangeGesture();
             return;
         }
     for (int i = 0; i < 5; ++i)
