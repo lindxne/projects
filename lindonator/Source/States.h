@@ -1,0 +1,43 @@
+#pragma once
+
+#include "EngineParams.h"
+#include <juce_graphics/juce_graphics.h>
+
+namespace lnd
+{
+enum class State
+{
+    Green,
+    Lean,
+    Alco,
+    Trip,
+    Molly,
+    Pills,
+    Count
+};
+
+constexpr int numStates = (int) State::Count;
+constexpr int numStages = 5;
+
+struct StateInfo
+{
+    const char* name;      // masked short name shown after "LINDONED"
+    const char* subtitle;  // Russian
+    juce::uint32 colour;
+    float defaultTuningHz; // used by tuning "Auto"
+    const char* stages[numStages];
+};
+
+// stateIndex -1 = no preset (clean, transparent).
+constexpr int noState = -1;
+
+const StateInfo& stateInfo (int index);
+juce::String stateDisplayName (int index);
+
+// 0 = sober, 1..5 = dose stage.
+int stageForDose (float dose01);
+juce::String stageDescription (int stateIndex, float dose01);
+
+// tuningHz: reference pitch for A4; 0 = Auto (state default, faded in with dose).
+EngineParams makeParams (int stateIndex, float dose01, float tuningHz);
+} // namespace lnd
