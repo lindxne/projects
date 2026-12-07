@@ -18,6 +18,8 @@ LindonatorProcessor::LindonatorProcessor()
     chopReverseParam = apvts.getRawParameterValue ("chopReverse");
     slowParam = apvts.getRawParameterValue ("slow");
     warpParam = apvts.getRawParameterValue ("warp");
+    for (int m = 0; m < lnd::numModules; ++m)
+        trimParams[(size_t) m] = apvts.getRawParameterValue (lnd::moduleParamIds[m]);
 }
 
 const juce::StringArray& LindonatorProcessor::tuningChoices()
@@ -64,6 +66,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout LindonatorProcessor::createL
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "warp", 1 }, "Warp",
                                                                    juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f,
                                                                    juce::AudioParameterFloatAttributes().withLabel ("%")));
+    for (int m = 0; m < lnd::numModules; ++m)
+        params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { lnd::moduleParamIds[m], 1 },
+                                                                       juce::String (lnd::moduleNames[m]) + " Trim",
+                                                                       juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f,
+                                                                       juce::AudioParameterFloatAttributes().withLabel ("%")));
     return { params.begin(), params.end() };
 }
 
@@ -114,6 +121,10 @@ lnd::EngineParams LindonatorProcessor::makeTarget() const
         e[lnd::Drunk] = juce::jmax (e[lnd::Drunk], 0.4f * warp);
         e[lnd::Flutter] = juce::jmax (e[lnd::Flutter], 0.15f * warp);
     }
+    float trims[lnd::numModules];
+    for (int m = 0; m < lnd::numModules; ++m)
+        trims[m] = trimParams[(size_t) m]->load() * 0.01f;
+    lnd::applyTrims (e, trims);
     return e;
 }
 
@@ -123,6 +134,9 @@ bool LindonatorProcessor::matchesPreset (const lnd::Preset& p) const
     if ((int) stateParam->load() != p.stateChoice || ! near (chopParam->load(), p.chop) || ! near (slowParam->load(), p.slow)
         || ! near (warpParam->load(), p.warp))
         return false;
+    for (auto* t : trimParams)
+        if (! near (t->load(), 0.0f))
+            return false;
     if (p.dose >= 0.0f && ! near (doseParam->load(), p.dose))
         return false;
     if (p.mix >= 0.0f && ! near (mixParam->load(), p.mix))
@@ -136,6 +150,8 @@ bool LindonatorProcessor::matchesPreset (const lnd::Preset& p) const
 
 juce::String LindonatorProcessor::getPresetLabel() const
 {
+    if (userPresetName.isNotEmpty())
+        return userPresetName;
     const auto p = lnd::programPreset (currentProgram);
     if (matchesPreset (p))
         return p.name;
@@ -230,6 +246,59 @@ void LindonatorProcessor::setCurrentProgram (int index)
     set ("chopReverse", p.chopReverse);
     set ("slow", p.slow);
     set ("warp", p.warp);
+    for (int m = 0; m < lnd::numModules; ++m)
+        set (lnd::moduleParamIds[m], 0.0f);
+    look.active = false;
+    userPresetName = {};
+}
+
+juce::File LindonatorProcessor::userPresetDir()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Lindonator").getChildFile ("Presets");
+}
+
+juce::Array<juce::File> LindonatorProcessor::userPresetFiles()
+{
+    auto files = userPresetDir().findChildFiles (juce::File::findFiles, false, "*.lindonator");
+    files.sort();
+    return files;
+}
+
+bool LindonatorProcessor::saveUserPreset (const juce::File& file)
+{
+    auto state = apvts.copyState();
+    state.removeChild (state.getChildWithName ("LOOK"), nullptr);
+    state.setProperty ("schema", 2, nullptr);
+    auto l = look;
+    l.active = true;
+    l.name = file.getFileNameWithoutExtension();
+    state.appendChild (l.toTree(), nullptr);
+    auto xml = state.createXml();
+    if (xml == nullptr || ! file.getParentDirectory().createDirectory() || ! xml->writeTo (file))
+        return false;
+    look = l;
+    userPresetName = l.name;
+    return true;
+}
+
+bool LindonatorProcessor::loadUserPreset (const juce::File& file)
+{
+    auto xml = juce::XmlDocument::parse (file);
+    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
+        return false;
+    const auto tree = juce::ValueTree::fromXml (*xml);
+    for (auto* prm : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
+        {
+            const auto child = tree.getChildWithProperty ("id", rp->getParameterID());
+            const float plain = child.isValid() ? (float) child.getProperty ("value") : rp->convertFrom0to1 (rp->getDefaultValue());
+            rp->setValueNotifyingHost (rp->convertTo0to1 (plain));
+        }
+    look = lnd::Look::fromTree (tree.getChildWithName ("LOOK"));
+    look.active = true;
+    look.name = file.getFileNameWithoutExtension();
+    userPresetName = look.name;
+    return true;
 }
 
 const juce::String LindonatorProcessor::getProgramName (int index) { return lnd::programPreset (index).name; }
@@ -239,6 +308,9 @@ void LindonatorProcessor::getStateInformation (juce::MemoryBlock& destData)
     auto state = apvts.copyState();
     state.setProperty ("schema", 2, nullptr);
     state.setProperty ("program", currentProgram, nullptr);
+    state.setProperty ("userPreset", userPresetName, nullptr);
+    state.removeChild (state.getChildWithName ("LOOK"), nullptr);
+    state.appendChild (look.toTree(), nullptr);
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -258,6 +330,9 @@ void LindonatorProcessor::setStateInformation (const void* data, int sizeInBytes
                     param.setProperty ("value", remap[juce::jlimit (0, 7, (int) param.getProperty ("value"))], nullptr);
             }
             currentProgram = juce::jlimit (0, getNumPrograms() - 1, (int) tree.getProperty ("program", 0));
+            userPresetName = tree.getProperty ("userPreset", "").toString();
+            look = lnd::Look::fromTree (tree.getChildWithName ("LOOK"));
+            tree.removeChild (tree.getChildWithName ("LOOK"), nullptr);
             apvts.replaceState (tree);
         }
 }

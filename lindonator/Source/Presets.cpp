@@ -5,7 +5,7 @@ namespace lnd
 {
 namespace
 {
-// state choices: 1 W**D, 2 L**N, 3 V***A, 4 L*D, 5 M***Y, 6 X***X, 7 ORIGIN
+// state choices: 1 W**D, 2 L**N, 3 V***A, 4 L*D, 5 M***Y, 6 X***X, 7 ORIGIN, 8 slowed + reverb, 9 sped up
 const Preset factory[] = {
     { "Lindoned Signature", 7, 80.0f, 100.0f, 0 },
     { "Rewind Ritual", 7, 100.0f, 100.0f, 0, 45.0f, 3, 3, 80.0f },
@@ -21,6 +21,8 @@ const Preset factory[] = {
     { "Cotton Wool", 6, 60.0f, 100.0f, 0 },
     { "Glitch Prayer", 0, -1.0f, 100.0f, -1, 60.0f, 2, 4, 40.0f },
     { "Tape Slowed", 0, -1.0f, 100.0f, -1, 0.0f, 1, 2, 0.0f, 15.0f, 30.0f },
+    { "Late Night Slowed", 8, 80.0f, 100.0f, 0 },
+    { "Nightcore Rush", 9, 80.0f, 100.0f, 0 },
 };
 constexpr int numFactory = (int) (sizeof (factory) / sizeof (factory[0]));
 } // namespace

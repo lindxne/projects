@@ -117,12 +117,103 @@ void drawText (juce::Graphics& g, const juce::String& t, Rectangle<float> r, juc
     g.drawText (t, r, j, false);
 }
 
-bool animated (int s) { return s == (int) State::Green || s == (int) State::Lean || s == (int) State::Trip || s == (int) State::Origin; }
+bool animated (int s)
+{
+    return s == (int) State::Green || s == (int) State::Lean || s == (int) State::Trip || s == (int) State::Origin || s == (int) State::Slowed
+           || s == (int) State::SpedUp;
+}
+
+constexpr juce::uint32 moduleColours[numModules] = { 0xffa070ff, 0xff3cffd8, 0xff6fb8ff, 0xffff7a3c, 0xffff5ccf, 0xff3c6bff, 0xffd04cff, 0xffffe21f, 0xffc8ff3c };
 
 constexpr juce::uint32 lsdPalette[] = { 0xffff4fa3, 0xffe0369a, 0xff2fbf4a, 0xff9be22d, 0xffffd43b, 0xffff8a2b };
 constexpr juce::uint32 mollyPills[] = { 0xff9fd6c9, 0xfff4a9c0, 0xfff5e08a, 0xffa9c8f0, 0xfff7b38a };
 
 Colour holo (float t) { return cyclic ({ 0xff3cffd8, 0xff7a5cff, 0xffff5ccf, 0xffc8ff3c, 0xff3cc8ff }, t); }
+
+juce::Path fourPointStar (juce::Point<float> c, float rx, float ry, float inner)
+{
+    juce::Path p;
+    for (int k = 0; k < 8; ++k)
+    {
+        const float a = (float) k * juce::MathConstants<float>::pi * 0.25f;
+        const float r = k % 2 == 0 ? 1.0f : 0.0f;
+        const float x = r > 0.0f ? rx * std::sin (a) : inner * std::sin (a), y = r > 0.0f ? -ry * std::cos (a) : -inner * std::cos (a);
+        k == 0 ? p.startNewSubPath (c.x + x, c.y + y) : p.lineTo (c.x + x, c.y + y);
+    }
+    p.closeSubPath();
+    return p;
+}
+
+// ORIGIN emblem: orbit swoosh + four-point star
+void drawEmblem (juce::Graphics& g, juce::Point<float> c, float s)
+{
+    juce::Path swoosh;
+    swoosh.addEllipse (-150.0f * s, -40.0f * s, 300.0f * s, 80.0f * s);
+    swoosh.addEllipse (-138.0f * s, -36.0f * s, 276.0f * s, 64.0f * s);
+    swoosh.setUsingNonZeroWinding (false);
+    const auto tr = juce::AffineTransform::rotation (-0.24f).translated (c);
+    g.setColour (Colour (0x99000814));
+    g.fillPath (swoosh, tr.translated (4.0f, 6.0f));
+    g.setGradientFill (juce::ColourGradient (Colour (0xffffffff), c.x - 120.0f * s, c.y - 40.0f * s, Colour (0xffa9bdd8), c.x + 120.0f * s, c.y + 40.0f * s, false));
+    g.fillPath (swoosh, tr);
+
+    g.setGradientFill (juce::ColourGradient (Colour (0x88cfe3ff), c.x, c.y, Colour (0x00cfe3ff), c.x + 70.0f * s, c.y, true));
+    g.fillEllipse (c.x - 70.0f * s, c.y - 70.0f * s, 140.0f * s, 140.0f * s);
+    const auto star = fourPointStar (c, 64.0f * s, 46.0f * s, 8.0f * s);
+    const auto small = fourPointStar (c, 22.0f * s, 22.0f * s, 5.0f * s);
+    g.setColour (Colour (0x99000814));
+    g.fillPath (star, juce::AffineTransform::translation (4.0f, 6.0f));
+    g.setColour (juce::Colours::white);
+    g.fillPath (small, juce::AffineTransform::rotation (juce::MathConstants<float>::pi * 0.25f, c.x, c.y));
+    g.fillPath (star);
+}
+
+Theme makeLookTheme (const Look& l)
+{
+    const auto& f = Fonts::get();
+    Theme t;
+    const auto base = l.a.interpolatedWith (l.b, 0.35f);
+    t.side = { base.darker (0.9f).withAlpha (0.62f), Colour (0x2effffff), Colour (0xfff4f4f6), Colour (0xa6ffffff), l.accent,
+               l.accent.getPerceivedBrightness() > 0.55f ? Colour (0xff0b0b0d) : juce::Colours::white, 1.0f, true };
+    t.centre = t.side;
+    t.centre.visible = false;
+    t.radius = 16.0f;
+    t.title = Fonts::lookFont (l.font);
+    t.label = f.manropeBold;
+    t.titleFill = juce::Colours::white;
+    t.titleShadow = Colour (0x88000000);
+    t.titleHeight = 96.0f;
+    t.ink = Colour (0xfff4f4f6);
+    t.knobInk = juce::Colours::white;
+    return t;
+}
+
+juce::Image renderLook (const Look& l, int w, int h, float t)
+{
+    juce::Image img (juce::Image::ARGB, w, h, false, juce::SoftwareImageType());
+    juce::Image::BitmapData bd (img, juce::Image::BitmapData::writeOnly);
+    const float sc = 2.4f / l.size;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+        {
+            const float u = (float) x / (float) w, v = (float) y / (float) h;
+            const float px = u * sc * 1.6f, py = v * sc;
+            const float qx = fbm (px + t * 0.03f, py, 3), qy = fbm (px + 5.2f, py + 1.3f - t * 0.02f, 10);
+            const float rx = fbm (px + 4.0f * qx + 1.7f + t * 0.05f, py + 4.0f * qy + 9.2f, 16);
+            const float ry = fbm (px + 4.0f * qx + 8.3f, py + 4.0f * qy + 2.8f, 24);
+            const float n = fbm (px + 4.0f * rx, py + 4.0f * ry, 34);
+            const auto grad = l.a.interpolatedWith (l.b, juce::jlimit (0.0f, 1.0f, u * 0.7f + v * 0.3f));
+            const auto liq = l.a.interpolatedWith (l.b, smooth (0.2f, 0.8f, n)).interpolatedWith (l.accent, std::pow (smooth (0.55f, 0.95f, rx), 2.0f) * 0.8f);
+            auto col = grad.interpolatedWith (liq, l.liquid);
+            if (l.shimmer > 0.0f)
+            {
+                const float band = 0.5f + 0.5f * std::sin ((u * 1.4f - v * 0.9f + n * 1.6f + t * 0.04f) * 9.0f);
+                col = col.interpolatedWith (holo (n * 1.5f + u * 0.6f + t * 0.01f), std::pow (smooth (0.55f, 1.0f, band), 3.0f) * l.shimmer * 0.7f);
+            }
+            bd.setPixelColour (x, y, col);
+        }
+    return img;
+}
 } // namespace
 
 Fonts& Fonts::get()
@@ -132,8 +223,22 @@ Fonts& Fonts::get()
                      load (ShrikhandRegular_ttf, ShrikhandRegular_ttfSize),  load (LilitaOneRegular_ttf, LilitaOneRegular_ttfSize),
                      load (DMSerifDisplayRegular_ttf, DMSerifDisplayRegular_ttfSize), load (GreatVibesRegular_ttf, GreatVibesRegular_ttfSize),
                      load (PoppinsExtraBold_ttf, PoppinsExtraBold_ttfSize),  load (LimelightRegular_ttf, LimelightRegular_ttfSize),
-                     load (ArchivoBlackRegular_ttf, ArchivoBlackRegular_ttfSize) };
+                     load (ArchivoBlackRegular_ttf, ArchivoBlackRegular_ttfSize), load (Cinzel_ttf, Cinzel_ttfSize),
+                     load (Orbitron_ttf, Orbitron_ttfSize), load (RalewayLight_ttf, RalewayLight_ttfSize) };
     return f;
+}
+
+juce::Typeface::Ptr Fonts::lookFont (int index)
+{
+    const auto& f = get();
+    const juce::Typeface::Ptr list[numLookFonts] = { f.raleway, f.shrikhand, f.lilita, f.dmSerif, f.vibes, f.poppins, f.limelight, f.archivo, f.cinzel, f.orbitron };
+    return list[juce::jlimit (0, numLookFonts - 1, index)];
+}
+
+const char* Fonts::lookFontName (int index)
+{
+    static const char* names[numLookFonts] = { "Raleway", "Shrikhand", "Lilita", "DM Serif", "Vibes", "Poppins", "Limelight", "Archivo", "Cinzel", "Orbitron" };
+    return names[juce::jlimit (0, numLookFonts - 1, index)];
 }
 
 const Theme& themeFor (int state)
@@ -240,18 +345,45 @@ const Theme& themeFor (int state)
         pills.knobInk = c (0xffd81b8c);
 
         auto& origin = t[1 + (int) State::Origin];
-        origin.side = { c (0xb30c0d10), c (0x33ffffff), c (0xffeef1f4), c (0xff8b9099), c (0xffc8ff3c), c (0xff0a0b0d), 1.0f, true };
+        origin.side = { c (0xa6061226), c (0x33a8c8ff), c (0xffeef4ff), c (0xff8aa0c0), c (0xffdfe9ff), c (0xff0a1a33), 1.0f, true };
         origin.centre = origin.side;
         origin.centre.visible = false;
-        origin.radius = 14.0f;
-        origin.title = f.archivo;
-        origin.label = f.manropeBold;
-        origin.titleFill = c (0xffe9edf2);
-        origin.titleShadow = c (0x99000000);
-        origin.titleHeight = 100.0f;
-        origin.titleScaleX = 1.08f;
-        origin.ink = c (0xffeef1f4);
-        origin.knobInk = c (0xffeef1f4);
+        origin.radius = 12.0f;
+        origin.title = f.cinzel;
+        origin.label = f.cinzel;
+        origin.titleFill = c (0xfff4f7fb);
+        origin.titleShadow = c (0xcc000814);
+        origin.titleHeight = 66.0f;
+        origin.titleScaleX = 1.15f;
+        origin.ink = c (0xffeef4ff);
+        origin.knobInk = c (0xffffffff);
+
+        auto& slowed = t[1 + (int) State::Slowed];
+        slowed.side = { c (0x8c1a0c5c), c (0x33ffffff), c (0xffffffff), c (0xffc8b8ff), c (0xffe0d0ff), c (0xff2a1080), 1.0f, true };
+        slowed.centre = slowed.side;
+        slowed.centre.visible = false;
+        slowed.radius = 18.0f;
+        slowed.title = f.raleway;
+        slowed.label = f.manropeBold;
+        slowed.titleFill = c (0xfff6f2ff);
+        slowed.titleShadow = c (0x55140660);
+        slowed.titleHeight = 70.0f;
+        slowed.ink = c (0xffffffff);
+        slowed.knobInk = c (0xffffffff);
+
+        auto& sped = t[1 + (int) State::SpedUp];
+        sped.side = { c (0xa6070809), c (0x26ffffff), c (0xfff2f2f2), c (0xff9a9aa0), c (0xffffe21f), c (0xff0b0b0b), 1.0f, true };
+        sped.centre = sped.side;
+        sped.centre.visible = false;
+        sped.radius = 10.0f;
+        sped.title = f.poppins;
+        sped.label = f.manropeBold;
+        sped.titleFill = c (0xffffe21f);
+        sped.titleShadow = c (0x66000000);
+        sped.titleHeight = 96.0f;
+        sped.titleSkew = -0.2f;
+        sped.ink = c (0xfff2f2f2);
+        sped.knobInk = c (0xffffe21f);
         return t;
     }();
     return themes[(size_t) juce::jlimit (0, numStates, state + 1)];
@@ -290,14 +422,34 @@ juce::Image Backdrop::render (int state, int w, int h, float t, int seed)
             }
             else if (state == (int) State::Origin)
             {
-                const float q = fbm (u * 3.0f + t * 0.05f, v * 2.0f - t * 0.03f, s);
-                const float band = 0.5f + 0.5f * std::sin ((u * 1.4f - v * 0.9f + q * 1.6f + t * 0.04f) * 9.0f);
-                const float sheen = std::pow (smooth (0.55f, 1.0f, band), 3.0f) * (0.35f + 0.65f * smooth (0.3f, 0.8f, q));
                 if (seed == 1)
-                    col = Colour (0xff8d939c).interpolatedWith (Colour (0xfff4f6f9), smooth (0.2f, 0.9f, band))
-                              .interpolatedWith (holo (q * 1.5f + u + t * 0.02f), 0.25f * sheen);
+                {
+                    const float band = 0.5f + 0.5f * std::sin ((v * 2.2f - u * 0.4f + fbm (u * 3.0f, v * 2.0f, s) * 0.8f + t * 0.03f) * 6.0f);
+                    col = Colour (0xff8c9db6).interpolatedWith (Colour (0xffffffff), smooth (0.15f, 0.85f, band));
+                }
                 else
-                    col = Colour (0xff050507).interpolatedWith (Colour (0xff1a1c22), q * 0.6f).interpolatedWith (holo (q * 1.5f + u * 0.6f + t * 0.01f), sheen * 0.8f);
+                {
+                    const float qx = fbm (u * 2.4f + t * 0.02f, v * 1.6f, s), qy = fbm (u * 2.4f + 3.1f, v * 1.6f + 1.7f - t * 0.015f, s + 5);
+                    const float n = fbm (u * 2.4f + 2.2f * qx, v * 1.6f + 2.2f * qy, s + 9);
+                    col = Colour (0xff01040c).interpolatedWith (Colour (0xff0a2650), smooth (0.25f, 0.7f, n))
+                              .interpolatedWith (Colour (0xff2f6fae), std::pow (smooth (0.5f, 0.9f, n), 1.6f))
+                              .interpolatedWith (Colour (0xffa8d0f0), std::pow (smooth (0.7f, 1.0f, n), 3.0f) * 0.6f);
+                }
+            }
+            else if (state == (int) State::Slowed)
+            {
+                const float qx = fbm (u * 2.0f + t * 0.015f, v * 1.4f, s), qy = fbm (u * 2.0f + 4.1f, v * 1.4f + 2.2f - t * 0.01f, s + 5);
+                const float n = fbm (u * 2.0f + 3.0f * qx, v * 1.4f + 3.0f * qy, s + 9);
+                col = cyclic ({ 0xff1a0c7a, 0xff3a1fd6, 0xff7a2cf0, 0xffb04cff, 0xff5a24e0, 0xff2a12a8 }, n * 1.1f + qx * 0.4f + t * 0.004f);
+                col = col.interpolatedWith (Colour (0xff0a0430), smooth (0.35f, 0.75f, std::hypot (u - 0.5f, v - 0.5f)) * 0.7f);
+            }
+            else if (state == (int) State::SpedUp)
+            {
+                const float warp = fbm (u * 1.3f - t * 0.12f, v * 5.0f, s) * 0.22f + fbm (u * 0.6f - t * 0.05f, v * 2.0f, s + 3) * 0.12f;
+                col = cyclic ({ 0xff07080b, 0xff6a0d26, 0xffd0143f, 0xffff5a7a, 0xffe8dcff, 0xffff5a7a, 0xff8a0f2e, 0xff07080b, 0xff14262c,
+                                0xff2a4a50, 0xff07080b, 0xffb0123f, 0xffff9a3c, 0xff07080b },
+                              (v + warp) * 1.15f);
+                col = col.withMultipliedBrightness (0.7f + 0.55f * fbm (u * 3.0f - t * 0.4f, v * 14.0f, s + 7));
             }
             else
             {
@@ -334,7 +486,7 @@ void Backdrop::update (int state, float time)
 // ---------- knobs ----------
 void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float start, float end, juce::Slider&)
 {
-    const auto& th = themeFor (state);
+    const auto& th = theme != nullptr ? *theme : themeFor (state);
     const auto bounds = Rectangle<int> (x, y, w, h).toFloat().reduced (4.0f);
     const float r = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
     const auto c = bounds.getCentre();
@@ -454,15 +606,15 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int 
             }
             case (int) State::Origin:
             {
-                g.setGradientFill (juce::ColourGradient (Colour (0xff2c2f36), c.x - br * 0.4f, c.y - br * 0.5f, Colour (0xff040405), c.x + br, c.y + br, true));
+                g.setGradientFill (juce::ColourGradient (Colour (0xff2a63a8), c.x - br * 0.4f, c.y - br * 0.5f, Colour (0xff020a1a), c.x + br, c.y + br, true));
                 g.fillEllipse (body);
                 for (int k = 0; k < 48; ++k)
                 {
-                    const float a = (float) k / 48.0f * juce::MathConstants<float>::twoPi;
-                    g.setColour (holo ((float) k / 48.0f + time * 0.05f).withAlpha (0.25f + 0.6f * pos));
-                    g.drawLine ({ c.getPointOnCircumference (br - 12.0f, a), c.getPointOnCircumference (br - 4.0f, a) }, 2.0f);
+                    const float a = start + (float) k / 47.0f * (end - start);
+                    g.setColour (juce::Colours::white.withAlpha (a <= angle ? 0.75f : 0.15f));
+                    g.drawLine ({ c.getPointOnCircumference (br - 10.0f, a), c.getPointOnCircumference (br - 4.0f, a) }, 1.5f);
                 }
-                g.setColour (Colour (0xffd9dde6));
+                g.setColour (Colour (0xffc8d6ea));
                 g.drawEllipse (body, 2.0f);
                 break;
             }
@@ -564,6 +716,10 @@ MainView::MainView (LindonatorProcessor& p) : proc (p)
                 g.setColour (Colour (0xffd81b8c));
                 g.fillRect (86.0f, 28.0f, 16.0f, 22.0f);
                 break;
+            case (int) State::Origin:
+                g.setColour (juce::Colours::white);
+                g.fillPath (fourPointStar ({ 56.0f, 56.0f }, 34.0f, 26.0f, 5.0f));
+                break;
             case noState:
                 g.setGradientFill (juce::ColourGradient (Colour (0xff55585e), 0, 0, Colour (0xff232428), 112, 112, false));
                 g.fillAll();
@@ -609,7 +765,97 @@ void MainView::timerCallback()
     repaint();
 }
 
-Rectangle<float> MainView::stateRow (int i) const { return { 30.0f, 90.0f + (float) i * 77.0f, 228.0f, 68.0f }; }
+Rectangle<float> MainView::stateRow (int i) const { return { 30.0f, 86.0f + (float) i * 65.0f, 228.0f, 58.0f }; }
+
+Rectangle<float> MainView::barArea (int i) const { return { 782.0f, 350.0f + (float) i * 30.0f, 228.0f, 28.0f }; }
+
+const Theme& MainView::theme()
+{
+    if (! proc.look.active)
+        return themeFor (stateIndex);
+    lookTheme = makeLookTheme (proc.look);
+    return lookTheme;
+}
+
+void MainView::paintLookBackground (juce::Graphics& g)
+{
+    const auto& l = proc.look;
+    const auto bounds = getLocalBounds().toFloat();
+    const float lt = time * (0.25f + 1.75f * l.speed);
+    if (lookImg.isNull() || std::abs (time - lookImgTime) > 0.066f)
+    {
+        lookImg = renderLook (l, 260, 190, lt);
+        lookImgTime = time;
+    }
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+    g.drawImage (lookImg, bounds);
+    // glowing orbs, procedural
+    const int count = juce::roundToInt (2.0f + 10.0f * l.orbs);
+    for (int k = 0; k < count && l.orbs > 0.001f; ++k)
+    {
+        const float ph = hash (k, 0, 41) * 6.283f, sp = (0.04f + 0.3f * l.speed) * (0.6f + hash (k, 1, 41));
+        const float x = 520.0f + 470.0f * std::sin (time * sp + ph), y = 380.0f + 340.0f * std::sin (time * sp * 0.73f + ph * 1.7f);
+        const float r = (26.0f + 64.0f * hash (k, 2, 41)) * l.size;
+        const auto col = k % 3 == 0 ? l.accent : (k % 3 == 1 ? l.b.brighter (0.5f) : l.a.brighter (0.9f));
+        const float pulse = 0.75f + 0.25f * std::sin (time * 1.3f + ph);
+        g.setGradientFill (juce::ColourGradient (col.withAlpha (0.75f * l.orbs * pulse), x, y, col.withAlpha (0.0f), x + r * 2.0f, y, true));
+        g.fillEllipse (x - r * 2.0f, y - r * 2.0f, r * 4.0f, r * 4.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.7f * l.orbs), x, y, col.withAlpha (0.0f), x + r * 0.45f, y, true));
+        g.fillEllipse (x - r * 0.45f, y - r * 0.45f, r * 0.9f, r * 0.9f);
+    }
+    g.setGradientFill (juce::ColourGradient (Colour (0x00000000), 520, 380, Colour (0x88000000), 1040, (float) baseHeight, true));
+    g.fillAll();
+}
+
+void MainView::openLookEditor()
+{
+    if (lookEditor != nullptr)
+        return;
+    lookBeforeEdit = proc.look;
+    nameBeforeEdit = proc.userPresetName;
+    if (! proc.look.active)
+    {
+        auto l = Look {};
+        l.name = proc.getPresetLabel().trimCharactersAtEnd (" *");
+        if (l.name.isEmpty() || l.name == "Clean")
+            l.name = "My Preset";
+        if (stateIndex >= 0)
+            l.b = Colour (stateInfo (stateIndex).colour);
+        proc.look = l;
+    }
+    proc.look.active = true;
+    lookEditor = std::make_unique<LookEditor> (proc.look, lookTheme);
+    lookEditor->onChange = [this] { lookImg = {}; repaint(); };
+    lookEditor->onCancel = [this] { closeLookEditor (false); };
+    lookEditor->onSave = [this] (const juce::String& name)
+    {
+        const auto file = LindonatorProcessor::userPresetDir().getChildFile (juce::File::createLegalFileName (name.isEmpty() ? "My Preset" : name))
+                              .withFileExtension ("lindonator");
+        if (proc.saveUserPreset (file))
+            closeLookEditor (true);
+    };
+    addAndMakeVisible (*lookEditor);
+    lookEditor->setBounds (770, 76, 252, 666);
+    repaint();
+}
+
+void MainView::closeLookEditor (bool keep)
+{
+    if (! keep)
+    {
+        proc.look = lookBeforeEdit;
+        proc.userPresetName = nameBeforeEdit;
+    }
+    juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainView> (this)]
+    {
+        if (safe != nullptr)
+        {
+            safe->lookEditor.reset();
+            safe->lookImg = {};
+            safe->repaint();
+        }
+    });
+}
 
 Rectangle<float> MainView::stageButton (int i) const
 {
@@ -643,9 +889,12 @@ void MainView::resized()
 void MainView::paintBackground (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    backdrop.update (stateIndex, time);
-    switch (stateIndex)
+    backdrop.update (vis, time);
+    switch (vis)
     {
+        case customVis:
+            paintLookBackground (g);
+            break;
         case (int) State::Alco:
         {
             g.setGradientFill (juce::ColourGradient (Colour (0xffdfe3e6), 0, 0, Colour (0xffa3abb0), 0, bounds.getBottom(), false));
@@ -674,14 +923,10 @@ void MainView::paintBackground (juce::Graphics& g)
                 g.fillEllipse (x - rr, y - rr, rr * 2.0f, rr * 2.0f);
             }
             // each active module pours its own colour into the glass, live
-            const std::pair<float, juce::uint32> inks[] = {
-                { proc.apvts.getRawParameterValue ("slow")->load() / 50.0f, 0xffa070ff },
-                { proc.apvts.getRawParameterValue ("warp")->load() / 100.0f, 0xff3cffd8 },
-                { proc.apvts.getRawParameterValue ("chop")->load() / 100.0f, 0xffc8ff3c },
-            };
-            for (int m = 0; m < 3; ++m)
+            const auto levels = moduleLevels (proc.makeTarget());
+            for (int m = 0; m < numModules; ++m)
             {
-                const float a = juce::jlimit (0.0f, 1.0f, inks[m].first);
+                const float a = levels[(size_t) m];
                 if (a <= 0.001f)
                     continue;
                 for (int k = 0; k < 3; ++k)
@@ -689,8 +934,8 @@ void MainView::paintBackground (juce::Graphics& g)
                     const float ph = (float) m * 2.1f + (float) k * 3.7f, sp = (0.1f + 0.25f * a) * (1.0f + 0.3f * (float) k);
                     const float x = 520.0f + 400.0f * std::sin (time * sp + ph), y = 380.0f + 280.0f * std::cos (time * sp * 0.8f + ph * 1.3f);
                     const float rr = 180.0f + 170.0f * a + 50.0f * std::sin (time * 0.5f + ph);
-                    g.setGradientFill (juce::ColourGradient (Colour (inks[m].second).withAlpha (0.16f + 0.4f * a), x, y,
-                                                             Colour (inks[m].second).withAlpha (0.0f), x + rr, y, true));
+                    g.setGradientFill (juce::ColourGradient (Colour (moduleColours[m]).withAlpha (0.16f + 0.4f * a), x, y,
+                                                             Colour (moduleColours[m]).withAlpha (0.0f), x + rr, y, true));
                     g.fillEllipse (x - rr, y - rr * 0.8f, rr * 2.0f, rr * 1.6f);
                 }
             }
@@ -699,21 +944,34 @@ void MainView::paintBackground (juce::Graphics& g)
         default:
             g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
             g.drawImage (backdrop.image(), bounds);
-            if (stateIndex == (int) State::Origin)
+            if (vis == (int) State::Origin)
             {
                 g.setGradientFill (juce::ColourGradient (Colour (0x00000000), 520, 300, Colour (0xb0000000), 1040, (float) baseHeight, true));
                 g.fillAll();
             }
-            if (stateIndex == (int) State::Green)
+            if (vis == (int) State::Green)
             {
                 g.setGradientFill (juce::ColourGradient (Colour (0x00000000), 560, 300, Colour (0xcc000000), 1040, (float) baseHeight, true));
                 g.fillAll();
             }
+            if (vis == (int) State::SpedUp)
+            {
+                g.setGradientFill (juce::ColourGradient (Colour (0xb0000000), 0, 0, Colour (0x00000000), 0, 120, false));
+                g.fillRect (bounds.withHeight (120.0f));
+            }
+            if (vis == (int) State::Origin)
+                for (int k = 0; k < 160; ++k)
+                {
+                    const float x = hash (k, 0, 77) * bounds.getWidth(), y = hash (k, 1, 77) * bounds.getHeight();
+                    const float r = 0.5f + 1.4f * std::pow (hash (k, 2, 77), 3.0f);
+                    g.setColour (juce::Colours::white.withAlpha (0.25f + 0.6f * (0.5f + 0.5f * std::sin (time * (0.6f + hash (k, 3, 77)) + (float) k))));
+                    g.fillEllipse (x - r, y - r, r * 2.0f, r * 2.0f);
+                }
             break;
     }
-    if (stateIndex == (int) State::Trip || stateIndex == (int) State::Green)
+    if (vis == (int) State::Trip || vis == (int) State::Green || vis == (int) State::SpedUp || vis == (int) State::Slowed)
     {
-        g.setOpacity (stateIndex == (int) State::Trip ? 0.6f : 0.4f);
+        g.setOpacity (vis == (int) State::Trip || vis == (int) State::SpedUp ? 0.6f : (vis == (int) State::Slowed ? 0.2f : 0.4f));
         g.drawImage (grain, bounds);
         g.setOpacity (1.0f);
     }
@@ -721,24 +979,24 @@ void MainView::paintBackground (juce::Graphics& g)
 
 void MainView::paintPanels (juce::Graphics& g)
 {
-    const auto& th = themeFor (stateIndex);
+    const auto& th = theme();
     const Rectangle<float> left (18, 76, 252, 666), centre (286, 76, 468, 666), right (770, 76, 252, 666);
     for (auto [r, sf] : { std::pair { left, &th.side }, { centre, &th.centre }, { right, &th.side } })
     {
         if (! sf->visible)
             continue;
-        if (stateIndex == (int) State::Molly)
+        if (vis == (int) State::Molly)
             juce::DropShadow (Colour (0x30304a66), 18, { 0, 6 }).drawForRectangle (g, r.toNearestInt());
         juce::Path shape;
         shape.addRoundedRectangle (r, th.radius);
         g.setColour (sf->fill);
         g.fillPath (shape);
-        if (stateIndex == noState)
+        if (vis == noState)
         {
             g.setGradientFill (juce::ColourGradient (Colour (0x1cffffff), 0, r.getY(), Colour (0x00ffffff), 0, r.getY() + 140.0f, false));
             g.fillPath (shape);
         }
-        if (stateIndex == (int) State::Pills)
+        if (vis == (int) State::Pills)
         {
             juce::Graphics::ScopedSaveState ss (g);
             g.reduceClipRegion (shape);
@@ -759,12 +1017,12 @@ void MainView::paintPanels (juce::Graphics& g)
         {
             g.setColour (sf->line);
             g.drawRoundedRectangle (r.reduced (sf->lineWidth * 0.5f), th.radius, sf->lineWidth);
-            if (stateIndex == (int) State::Alco && r == centre)
+            if (vis == (int) State::Alco && r == centre)
                 g.drawRoundedRectangle (r.reduced (9.0f), th.radius, 1.0f);
         }
     }
 
-    if (stateIndex == (int) State::Lean)
+    if (vis == (int) State::Lean)
     {
         // jagged badge behind the title
         juce::Path star;
@@ -789,7 +1047,7 @@ void MainView::paintPanels (juce::Graphics& g)
         g.strokePath (star, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved));
     }
 
-    if (stateIndex == (int) State::Molly)
+    if (vis == (int) State::Molly)
     {
         // "photo" of tablets behind the dose knob
         const Rectangle<float> photo (392, 236, 256, 236);
@@ -817,10 +1075,10 @@ void MainView::paintPanels (juce::Graphics& g)
 
 void MainView::paintHeader (juce::Graphics& g)
 {
-    const auto& th = themeFor (stateIndex);
+    const auto& th = theme();
     const auto& f = Fonts::get();
     drawText (g, "LINDONATOR", { 28, 22, 300, 36 }, f.manropeBold, 20.0f, th.ink, juce::Justification::centredLeft, 0.22f);
-    drawText (g, "v0.3 trial", { 230, 22, 120, 36 }, f.manrope, 12.0f, th.ink.withAlpha (0.6f));
+    drawText (g, "v0.4 trial", { 230, 22, 120, 36 }, f.manrope, 12.0f, th.ink.withAlpha (0.6f));
 
     const auto& sf = th.side;
     const auto pill = presetButton (0).getUnion (presetButton (2));
@@ -846,6 +1104,12 @@ void MainView::paintHeader (juce::Graphics& g)
         g.strokePath (chevron, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
     drawText (g, proc.getPresetLabel(), presetButton (1).reduced (6.0f, 0.0f), f.manropeBold, 13.0f, sf.text, juce::Justification::centred);
+    const auto sv = saveButton();
+    g.setColour (lookEditor != nullptr ? sf.accent : (sf.fill.isTransparent() ? juce::Colours::black.withAlpha (0.3f) : sf.fill));
+    g.fillRoundedRectangle (sv, juce::jmin (th.radius, 16.0f));
+    g.setColour (sf.lineWidth > 0.0f ? sf.line : sf.text.withAlpha (0.15f));
+    g.drawRoundedRectangle (sv.reduced (0.5f), juce::jmin (th.radius, 16.0f), 1.0f);
+    drawText (g, "SAVE", sv, f.manropeBold, 12.0f, lookEditor != nullptr ? sf.onAccent : sf.text, juce::Justification::centred, 0.15f);
 
     const Rectangle<float> m (856, 36, 120, 6);
     g.setColour (th.ink.withAlpha (0.18f));
@@ -858,7 +1122,7 @@ void MainView::paintHeader (juce::Graphics& g)
 
 void MainView::paintStates (juce::Graphics& g)
 {
-    const auto& th = themeFor (stateIndex);
+    const auto& th = theme();
     const auto& sf = th.side;
     const auto& f = Fonts::get();
     for (int i = 0; i <= numStates; ++i)
@@ -872,41 +1136,42 @@ void MainView::paintStates (juce::Graphics& g)
             g.fillRoundedRectangle (r, juce::jmin (th.radius, 12.0f));
         }
         const auto ink = sel ? sf.onAccent : sf.text;
-        const auto thumb = Rectangle<float> (r.getX() + 8.0f, r.getY() + 8.0f, 52.0f, 52.0f);
+        const auto thumb = Rectangle<float> (r.getX() + 7.0f, r.getY() + 7.0f, 44.0f, 44.0f);
         g.drawImage (thumbs[(size_t) i], thumb);
-        if (sel && stateIndex == (int) State::Trip)
+        if (sel && vis == (int) State::Trip)
         {
             g.setColour (juce::Colours::white);
             g.drawRoundedRectangle (thumb, 9.0f, 2.0f);
         }
 
         drawText (g, s < 0 ? juce::String::fromUTF8 (u8"без пресета") : juce::String::fromUTF8 (stateInfo (s).subtitle),
-                  { r.getX() + 72.0f, r.getY() + 10.0f, 150.0f, 14.0f }, f.manropeBold, 10.5f, sel ? ink.withAlpha (0.75f) : sf.dim);
+                  { r.getX() + 62.0f, r.getY() + 7.0f, 160.0f, 14.0f }, f.manropeBold, 10.5f, sel ? ink.withAlpha (0.75f) : sf.dim);
         const auto& ts = themeFor (s);
         Word w;
         w.face = s < 0 ? f.manropeBold : ts.title;
-        w.height = s < 0 ? 22.0f : 30.0f;
+        w.height = s < 0 ? 20.0f : 26.0f;
         w.scaleX = ts.titleScaleX;
         w.skew = ts.titleSkew;
         w.fill = ink;
         w.just = juce::Justification::centredLeft;
-        drawWord (g, s < 0 ? juce::String ("CLEAN") : juce::String (stateInfo (s).name), { r.getX() + 72.0f, r.getY() + 26.0f, 140.0f, 34.0f }, w);
+        drawWord (g, s < 0 ? juce::String ("CLEAN") : juce::String (stateInfo (s).name), { r.getX() + 62.0f, r.getY() + 22.0f, 158.0f, 30.0f }, w);
     }
 }
 
 void MainView::paintCentre (juce::Graphics& g)
 {
-    const auto& th = themeFor (stateIndex);
+    const auto& th = theme();
     const auto& sf = th.centre;
     const auto& f = Fonts::get();
     const float d = proc.getDose01();
     const int stage = stageForDose (d);
-    lnf.state = stateIndex;
-    lnf.stage = stage;
-    lnf.time = time;
-
-    const Rectangle<float> titleArea (300, 104, 440, 108);
-    const juce::String name = stateIndex < 0 ? juce::String ("LINDONATOR") : juce::String (stateInfo (stateIndex).name);
+    const bool origin = vis == (int) State::Origin;
+    const Rectangle<float> titleArea = origin ? Rectangle<float> (300, 172, 440, 68) : Rectangle<float> (300, 104, 440, 108);
+    if (origin)
+        drawEmblem (g, { 520.0f, 128.0f }, 1.0f);
+    const juce::String name = vis == customVis ? proc.look.name
+                              : stateIndex < 0 ? juce::String ("LINDONATOR")
+                                               : juce::String (stateInfo (stateIndex).name);
     Word w;
     w.face = th.title;
     w.height = th.titleHeight;
@@ -916,13 +1181,13 @@ void MainView::paintCentre (juce::Graphics& g)
     w.stroke = th.titleStroke;
     w.strokeW = th.titleStroke_;
     w.shadow = th.titleShadow;
-    w.texture = stateIndex == (int) State::Trip || stateIndex == (int) State::Origin ? &backdrop.titleTexture() : nullptr;
-    w.kerning = stateIndex < 0 ? 0.08f : 0.0f;
+    w.texture = vis == (int) State::Trip || vis == (int) State::Origin ? &backdrop.titleTexture() : nullptr;
+    w.kerning = vis == noState ? 0.08f : (origin ? 0.06f : 0.0f);
     drawWord (g, name, titleArea, w);
 
-    const auto labelCol = stateIndex == (int) State::Molly ? Colour (0xffc6a43f) : (stateIndex == (int) State::Green ? th.titleFill : sf.dim);
+    const auto labelCol = vis == (int) State::Molly ? Colour (0xffc6a43f) : (vis == (int) State::Green ? th.titleFill : sf.dim);
     const Rectangle<float> above (300, 84, 440, 22), below (300, 212, 440, 30);
-    if (stateIndex == (int) State::Alco)
+    if (vis == (int) State::Alco)
     {
         for (int k = 0; k < 3; ++k)
         {
@@ -933,11 +1198,13 @@ void MainView::paintCentre (juce::Graphics& g)
         }
         drawText (g, "Triple Lindoned", below.translated (0, 2), th.label, 30.0f, sf.text, juce::Justification::centred);
     }
-    else if (stateIndex < 0)
+    else if (origin)
+        ;
+    else if (vis == noState)
         drawText (g, juce::String::fromUTF8 (u8"БЕЗ ПРЕСЕТА"), above, f.manropeBold, 11.0f, sf.dim, juce::Justification::centred, 0.3f);
     else
     {
-        const float h = stateIndex == (int) State::Molly ? 20.0f : (stateIndex == (int) State::Green ? 22.0f : 12.0f);
+        const float h = vis == (int) State::Molly ? 20.0f : (vis == (int) State::Green ? 22.0f : 12.0f);
         drawText (g, "LINDONED", th.labelBelow ? below : above, th.label, h, labelCol, juce::Justification::centred, 0.3f);
     }
 
@@ -949,7 +1216,7 @@ void MainView::paintCentre (juce::Graphics& g)
         const auto& bs = sf.visible ? sf : th.side;
         g.setColour (on ? bs.accent : (passed ? bs.accent.withAlpha (0.3f) : bs.fill.withMultipliedAlpha (sf.visible ? 0.0f : 1.0f).overlaidWith (bs.text.withAlpha (i == hoverStage ? 0.14f : 0.07f))));
         g.fillRoundedRectangle (r, rad);
-        if (stateIndex == (int) State::Trip)
+        if (vis == (int) State::Trip)
         {
             g.setColour (juce::Colours::black);
             g.drawRoundedRectangle (r, rad, 2.5f);
@@ -966,9 +1233,10 @@ void MainView::paintCentre (juce::Graphics& g)
     const auto& ds = sf.visible ? sf : th.side;
     g.setColour (ds.text.withAlpha (0.9f));
     g.setFont (Fonts::make (f.manrope, 14.5f));
-    const bool modulesOn = proc.apvts.getRawParameterValue ("chop")->load() > 0.0f || proc.apvts.getRawParameterValue ("slow")->load() > 0.0f
-                           || proc.apvts.getRawParameterValue ("warp")->load() > 0.0f;
-    const auto text = stateIndex == noState && modulesOn ? juce::String::fromUTF8 (u8"Чистый звук + модули SLOW / CHOP. Каждый добавляет в стекло свой цвет.")
+    bool modulesOn = false;
+    for (float v : moduleLevels (proc.makeTarget()))
+        modulesOn = modulesOn || v > 0.001f;
+    const auto text = stateIndex == noState && modulesOn ? juce::String::fromUTF8 (u8"Чистый звук + модули. Каждый модуль добавляет в стекло свой цвет.")
                                                          : stageDescription (stateIndex, d);
     g.drawFittedText (text, desc.toNearestInt(), juce::Justification::centred, 3, 1.0f);
 
@@ -1008,7 +1276,7 @@ void MainView::paintCentre (juce::Graphics& g)
 
 void MainView::paintControls (juce::Graphics& g)
 {
-    const auto& th = themeFor (stateIndex);
+    const auto& th = theme();
     const auto& sf = th.side;
     const auto& f = Fonts::get();
     const auto e = proc.makeTarget();
@@ -1030,33 +1298,27 @@ void MainView::paintControls (juce::Graphics& g)
     drawText (g, juce::String (juce::roundToInt (mix.getValue())) + "%", { 796, 284, 92, 18 }, f.manropeBold, 13.0f, sf.text, juce::Justification::centred);
     drawText (g, juce::String (output.getValue(), 1) + " dB", { 904, 284, 92, 18 }, f.manropeBold, 13.0f, sf.text, juce::Justification::centred);
 
-    struct Bar { const char* name; float v; };
-    const Bar bars[] = {
-        { "SLOW", juce::jlimit (0.0f, 1.0f, -e[Pitch] / 8.0f) },
-        { "WARP", juce::jlimit (0.0f, 1.0f, e[Wow] * 0.7f + e[Drunk] * 1.2f + e[Flutter]) },
-        { "HAZE", juce::jlimit (0.0f, 1.0f, std::log2 (20000.0f / e[LpHz]) / 5.0f) },
-        { "HEAT", juce::jlimit (0.0f, 1.0f, e[Drive] + e[Comp] * 0.5f) },
-        { "ECHO", juce::jlimit (0.0f, 1.0f, e[EchoMix] * 2.0f) },
-        { "SPACE", juce::jlimit (0.0f, 1.0f, e[ReverbMix] * 1.6f) },
-        { "MORPH", juce::jlimit (0.0f, 1.0f, e[PhaserMix] + e[ShiftMix] + e[ChorusMix] * 0.5f + e[Wah]) },
-        { "MOTION", juce::jlimit (0.0f, 1.0f, e[PanDepth] + e[Pump] + e[Trem]) },
-        { "CHOP", juce::jlimit (0.0f, 1.0f, e[Stutter] * 1.5f) },
-    };
+    const auto levels = moduleLevels (e);
     drawText (g, "LINDONED ENGINE", { 786, 326, 160, 16 }, f.manropeBold, 10.5f, sf.dim, juce::Justification::centredLeft, 0.1f);
     const float cents = e[Pitch] * 100.0f;
     drawText (g, (cents >= 0 ? "+" : "") + juce::String (juce::roundToInt (cents)) + " ct", { 900, 326, 106, 16 }, f.manropeBold, 10.5f, sf.dim,
               juce::Justification::centredRight);
-    for (int i = 0; i < (int) std::size (bars); ++i)
+    for (int i = 0; i < numModules; ++i)
     {
         const float y = 354.0f + (float) i * 30.0f;
-        drawText (g, bars[i].name, { 786, y, 70, 14 }, f.manropeBold, 10.5f, sf.text);
-        const Rectangle<float> track (786.0f, y + 18.0f, 220.0f, 6.0f);
-        g.setColour (sf.text.withAlpha (0.12f));
+        const float trim = proc.apvts.getRawParameterValue (moduleParamIds[i])->load();
+        const bool active = i == dragBar || i == hoverBar;
+        drawText (g, moduleNames[i], { 786, y, 70, 14 }, f.manropeBold, 10.5f, sf.text);
+        if (std::abs (trim) >= 0.5f || active)
+            drawText (g, (trim > 0.0f ? "+" : "") + juce::String (juce::roundToInt (trim)) + "%", { 900, y, 106, 14 }, f.manropeBold, 10.5f,
+                      std::abs (trim) >= 0.5f ? sf.accent : sf.dim, juce::Justification::centredRight);
+        const Rectangle<float> track (786.0f, y + 18.0f, 220.0f, active ? 8.0f : 6.0f);
+        g.setColour (sf.text.withAlpha (active ? 0.2f : 0.12f));
         g.fillRoundedRectangle (track, 3.0f);
-        if (bars[i].v > 0.001f)
+        if (levels[(size_t) i] > 0.001f)
         {
             g.setColour (sf.accent);
-            g.fillRoundedRectangle (track.withWidth (juce::jmax (6.0f, track.getWidth() * bars[i].v)), 3.0f);
+            g.fillRoundedRectangle (track.withWidth (juce::jmax (6.0f, track.getWidth() * levels[(size_t) i])), 3.0f);
         }
     }
 
@@ -1079,36 +1341,98 @@ void MainView::paintControls (juce::Graphics& g)
 
 void MainView::paint (juce::Graphics& g)
 {
+    vis = proc.look.active ? customVis : stateIndex;
+    lnf.theme = proc.look.active ? &theme() : nullptr;
+    lnf.state = vis;
+    lnf.stage = stageForDose (proc.getDose01());
+    lnf.time = time;
     paintBackground (g);
     paintPanels (g);
     paintHeader (g);
     paintStates (g);
     paintCentre (g);
-    paintControls (g);
+    if (lookEditor == nullptr)
+        paintControls (g);
 }
 
 void MainView::paintOverChildren (juce::Graphics& g)
 {
-    const auto& th = themeFor (stateIndex);
+    const auto& th = theme();
     const auto& f = Fonts::get();
     const float d = proc.getDose01();
     const int stage = stageForDose (d);
     const auto c = dose.getBounds().toFloat().getCentre();
-    const juce::String value = stateIndex == (int) State::Pills ? juce::String (d * 2.0f, 2).replaceCharacter ('.', ',') + " mg"
+    const juce::String value = vis == (int) State::Pills ? juce::String (d * 2.0f, 2).replaceCharacter ('.', ',') + " mg"
                                                                  : juce::String (juce::roundToInt (d * 100.0f));
-    drawText (g, value, { c.x - 90.0f, c.y - 34.0f, 180.0f, 50.0f }, stateIndex == (int) State::Pills ? f.archivo : f.manropeBold,
-              stateIndex == (int) State::Pills ? 26.0f : 42.0f, th.knobInk, juce::Justification::centred);
+    drawText (g, value, { c.x - 90.0f, c.y - 34.0f, 180.0f, 50.0f }, vis == (int) State::Pills ? f.archivo : f.manropeBold,
+              vis == (int) State::Pills ? 26.0f : 42.0f, th.knobInk, juce::Justification::centred);
     drawText (g, stage == 0 ? juce::String ("SOBER") : "STAGE " + juce::String (stage) + " / 5", { c.x - 90.0f, c.y + 16.0f, 180.0f, 16.0f },
               f.manropeBold, 10.5f, th.knobInk.withAlpha (0.7f), juce::Justification::centred, 0.15f);
 }
 
+void MainView::mouseDown (const juce::MouseEvent& ev)
+{
+    for (int i = 0; i < numModules; ++i)
+        if (barArea (i).contains (ev.position) && lookEditor == nullptr)
+        {
+            auto* prm = proc.apvts.getParameter (moduleParamIds[i]);
+            dragBar = i;
+            dragStart = prm->convertFrom0to1 (prm->getValue());
+            prm->beginChangeGesture();
+        }
+}
+
+void MainView::mouseDrag (const juce::MouseEvent& ev)
+{
+    if (dragBar < 0)
+        return;
+    auto* prm = proc.apvts.getParameter (moduleParamIds[dragBar]);
+    const float sens = ev.mods.isShiftDown() ? 0.15f : 0.9f;
+    const float v = juce::jlimit (-100.0f, 100.0f, dragStart + (float) ev.getDistanceFromDragStartX() * sens);
+    prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+    repaint();
+}
+
+void MainView::mouseDoubleClick (const juce::MouseEvent& ev)
+{
+    for (int i = 0; i < numModules; ++i)
+        if (barArea (i).contains (ev.position))
+        {
+            auto* prm = proc.apvts.getParameter (moduleParamIds[i]);
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->convertTo0to1 (0.0f));
+            prm->endChangeGesture();
+            repaint();
+        }
+}
+
 void MainView::mouseUp (const juce::MouseEvent& ev)
 {
+    if (dragBar >= 0)
+    {
+        proc.apvts.getParameter (moduleParamIds[dragBar])->endChangeGesture();
+        dragBar = -1;
+        return;
+    }
     const auto p = ev.position;
+    if (saveButton().contains (p))
+    {
+        if (lookEditor == nullptr)
+            openLookEditor();
+        else
+            closeLookEditor (false);
+        return;
+    }
     for (int i = 0; i <= numStates; ++i)
         if (stateRow (i).contains (p))
         {
+            if (lookEditor == nullptr)
+            {
+                proc.look.active = false;
+                proc.userPresetName = {};
+            }
             stateAtt->setValueAsCompleteGesture ((float) i);
+            repaint();
             return;
         }
     for (int i = 0; i < numStages; ++i)
@@ -1152,11 +1476,31 @@ void MainView::mouseUp (const juce::MouseEvent& ev)
         menu.addSeparator();
         menu.addSubMenu ("States x Dose", states);
         menu.addItem (1, "Clean", true, prog == 0);
+        constexpr int userBase = 100000, saveId = 200000;
+        const auto files = LindonatorProcessor::userPresetFiles();
+        menu.addSeparator();
+        menu.addSectionHeader ("MY PRESETS");
+        for (int i = 0; i < files.size(); ++i)
+            menu.addItem (userBase + i, files[i].getFileNameWithoutExtension(), true, proc.userPresetName == files[i].getFileNameWithoutExtension());
+        menu.addItem (saveId, juce::String::fromUTF8 (u8"Сохранить как свой пресет…"));
         juce::Component::SafePointer<MainView> safe (this);
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (presetButton (1).toNearestInt())),
-                            [safe] (int result)
+                            [safe, files] (int result)
                             {
-                                if (safe != nullptr && result > 0)
+                                if (safe == nullptr || result <= 0)
+                                    return;
+                                if (result == saveId)
+                                    safe->openLookEditor();
+                                else if (result >= userBase)
+                                {
+                                    if (safe->lookEditor != nullptr)
+                                        safe->closeLookEditor (true);
+                                    safe->proc.loadUserPreset (files[result - userBase]);
+                                    safe->proc.updateHostDisplay();
+                                    safe->lookImg = {};
+                                    safe->repaint();
+                                }
+                                else
                                     safe->loadProgram (result - 1);
                             });
     }
@@ -1164,6 +1508,8 @@ void MainView::mouseUp (const juce::MouseEvent& ev)
 
 void MainView::loadProgram (int program)
 {
+    if (lookEditor != nullptr)
+        closeLookEditor (true);
     proc.setCurrentProgram (program);
     proc.updateHostDisplay (juce::AudioProcessor::ChangeDetails().withProgramChanged (true));
     repaint();
@@ -1188,10 +1534,148 @@ void MainView::mouseMove (const juce::MouseEvent& ev)
     for (int i = 0; i < 3; ++i)
         if (presetButton (i).contains (p))
             hoverPreset = i;
-    setMouseCursor (hoverRow + hoverStage + hoverTuning + hoverChop + hoverPreset > -5 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    if (saveButton().contains (p))
+        hoverPreset = 3;
+    const int prevBar = hoverBar;
+    hoverBar = -1;
+    for (int i = 0; i < numModules; ++i)
+        if (barArea (i).contains (p) && lookEditor == nullptr)
+            hoverBar = i;
+    if (prevBar != hoverBar)
+        repaint();
+    setMouseCursor (hoverBar >= 0 ? juce::MouseCursor::LeftRightResizeCursor
+                    : hoverRow + hoverStage + hoverTuning + hoverChop + hoverPreset > -5 ? juce::MouseCursor::PointingHandCursor
+                                                                                         : juce::MouseCursor::NormalCursor);
 }
 
-void MainView::mouseExit (const juce::MouseEvent&) { hoverRow = hoverStage = hoverTuning = hoverChop = hoverPreset = -1; }
+void MainView::mouseExit (const juce::MouseEvent&) { hoverRow = hoverStage = hoverTuning = hoverChop = hoverPreset = hoverBar = -1; }
+
+namespace
+{
+constexpr juce::uint32 swatches[LookEditor::numSwatches] = { 0xff07080b, 0xff1b2a6b, 0xff2f6fae, 0xff6fb8ff, 0xff3cffd8, 0xff2fb36b, 0xffc8ff3c, 0xffffe21f, 0xffff9a3c, 0xffff5a3c,
+                                                             0xffd0143f, 0xffff5ccf, 0xffb04cff, 0xff7a2cff, 0xff3a1fd6, 0xff4a2b1c, 0xffa3abb0, 0xffdfe3e6, 0xfff4f4f6, 0xff55585e };
+const char* const slotNames[] = { "COLOUR A", "COLOUR B", "GLOW" };
+} // namespace
+
+LookEditor::LookEditor (Look& l, const Theme& t) : look (l), theme (t)
+{
+    name.setText (look.name, false);
+    name.setFont (Fonts::make (Fonts::get().manropeBold, 15.0f));
+    name.setColour (juce::TextEditor::backgroundColourId, Colour (0xff1f2026));
+    name.setColour (juce::TextEditor::outlineColourId, Colour (0x33ffffff));
+    name.setColour (juce::TextEditor::focusedOutlineColourId, look.accent);
+    name.setColour (juce::TextEditor::textColourId, juce::Colours::white);
+    name.setIndents (8, 5);
+    name.onTextChange = [this] { look.name = name.getText(); changed(); };
+    addAndMakeVisible (name);
+    const std::pair<juce::Slider*, float*> sliders[] = { { &liquid, &look.liquid }, { &orbs, &look.orbs }, { &shimmer, &look.shimmer }, { &size, &look.size }, { &speed, &look.speed } };
+    for (auto [sl, v] : sliders)
+    {
+        sl->setSliderStyle (juce::Slider::LinearHorizontal);
+        sl->setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        sl->setRange (sl == &size ? 0.3 : 0.0, sl == &size ? 2.0 : 1.0);
+        sl->setValue (*v, juce::dontSendNotification);
+        sl->setColour (juce::Slider::trackColourId, Colour (0xccffffff));
+        sl->setColour (juce::Slider::backgroundColourId, Colour (0x26ffffff));
+        sl->setColour (juce::Slider::thumbColourId, juce::Colours::white);
+        sl->onValueChange = [this, sl = sl, v = v] { *v = (float) sl->getValue(); changed(); };
+        addAndMakeVisible (*sl);
+    }
+    for (auto* b : { &save, &cancel })
+    {
+        b->setColour (juce::TextButton::buttonColourId, b == &save ? juce::Colours::white : Colour (0x22ffffff));
+        b->setColour (juce::TextButton::textColourOffId, b == &save ? juce::Colours::black : juce::Colours::white);
+        addAndMakeVisible (*b);
+    }
+    save.onClick = [this] { if (onSave) onSave (name.getText().trim()); };
+    cancel.onClick = [this] { if (onCancel) onCancel(); };
+}
+
+Rectangle<float> LookEditor::swatch (int slot, int i) const
+{
+    return { 16.0f + (float) (i % 10) * 22.0f, 90.0f + (float) slot * 56.0f + (float) (i / 10) * 21.0f, 19.0f, 18.0f };
+}
+
+Rectangle<float> LookEditor::fontButton (int i) const { return { 16.0f + (float) (i % 2) * 112.0f, 404.0f + (float) (i / 2) * 34.0f, 106.0f, 30.0f }; }
+
+void LookEditor::resized()
+{
+    name.setBounds (16, 36, 220, 30);
+    juce::Slider* sl[] = { &liquid, &orbs, &shimmer, &size, &speed };
+    for (int i = 0; i < 5; ++i)
+        sl[i]->setBounds (90, 254 + i * 26, 146, 20);
+    save.setBounds (16, 606, 106, 36);
+    cancel.setBounds (130, 606, 106, 36);
+}
+
+void LookEditor::paint (juce::Graphics& g)
+{
+    const auto& f = Fonts::get();
+    const auto r = getLocalBounds().toFloat();
+    g.setColour (Colour (0xff0d0e12));
+    g.fillRoundedRectangle (r, 14.0f);
+    g.setColour (Colour (0x33ffffff));
+    g.drawRoundedRectangle (r.reduced (0.5f), 14.0f, 1.0f);
+    const auto dim = Colour (0xa6ffffff);
+    drawText (g, juce::String::fromUTF8 (u8"СВОЙ ПРЕСЕТ: ЗВУК + ВИД"), { 16, 12, 220, 16 }, f.manropeBold, 10.5f, juce::Colours::white, juce::Justification::centredLeft, 0.1f);
+    const Colour cur[] = { look.a, look.b, look.accent };
+    for (int slot = 0; slot < 3; ++slot)
+    {
+        drawText (g, slotNames[slot], { 16, 74.0f + (float) slot * 56.0f, 120, 14 }, f.manropeBold, 9.5f, dim, juce::Justification::centredLeft, 0.1f);
+        for (int i = 0; i < numSwatches; ++i)
+        {
+            const auto sw = swatch (slot, i);
+            g.setColour (Colour (swatches[i]));
+            g.fillRoundedRectangle (sw, 4.0f);
+            if (cur[slot].getARGB() == swatches[i])
+            {
+                g.setColour (juce::Colours::white);
+                g.drawRoundedRectangle (sw.expanded (1.5f), 5.0f, 2.0f);
+            }
+        }
+    }
+    const char* names[] = { "LIQUID", "ORBS", "SHIMMER", "SIZE", "SPEED" };
+    for (int i = 0; i < 5; ++i)
+        drawText (g, names[i], { 16, 254.0f + (float) i * 26.0f, 72, 20 }, f.manropeBold, 9.5f, dim, juce::Justification::centredLeft, 0.1f);
+    drawText (g, "FONT", { 16, 386, 120, 14 }, f.manropeBold, 9.5f, dim, juce::Justification::centredLeft, 0.1f);
+    for (int i = 0; i < numLookFonts; ++i)
+    {
+        const auto b = fontButton (i);
+        const bool on = i == look.font;
+        g.setColour (on ? juce::Colours::white : Colour (0x1affffff));
+        g.fillRoundedRectangle (b, 8.0f);
+        drawText (g, Fonts::lookFontName (i), b.reduced (4.0f, 0.0f), Fonts::lookFont (i), 15.0f, on ? juce::Colours::black : juce::Colours::white,
+                  juce::Justification::centred);
+    }
+    drawText (g, juce::String::fromUTF8 (u8"Фон рисуется кодом вживую. Файл: Документы/Lindonator/Presets"), { 16, 576, 220, 26 }, f.manrope, 9.0f, dim,
+              juce::Justification::centredLeft);
+}
+
+void LookEditor::mouseUp (const juce::MouseEvent& ev)
+{
+    for (int slot = 0; slot < 3; ++slot)
+        for (int i = 0; i < numSwatches; ++i)
+            if (swatch (slot, i).expanded (1.0f).contains (ev.position))
+            {
+                (slot == 0 ? look.a : slot == 1 ? look.b : look.accent) = Colour (swatches[i]);
+                changed();
+                return;
+            }
+    for (int i = 0; i < numLookFonts; ++i)
+        if (fontButton (i).contains (ev.position))
+        {
+            look.font = i;
+            changed();
+            return;
+        }
+}
+
+void LookEditor::changed()
+{
+    repaint();
+    if (onChange)
+        onChange();
+}
 } // namespace lnd::ui
 
 LindonatorEditor::LindonatorEditor (LindonatorProcessor& p) : AudioProcessorEditor (p), view (p)

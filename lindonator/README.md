@@ -1,4 +1,4 @@
-# Lindonator (trial v0.3)
+# Lindonator (trial v0.4)
 
 VST3 effect for FL Studio (and any VST3 host) that changes how a track *feels* to listen to.
 Pick a **Lindoned** state, turn **DOSE** — the effect escalates through 5 stages.
@@ -15,14 +15,18 @@ Before a state is picked the plugin is a clean grey glass panel and audio passes
 | Lindoned L\*D | psychedelic marble | frequency shift, phaser, morphing echoes | 432 Hz |
 | Lindoned M\*\*\*Y | pastel tablets | bright, kick-pumping, chorus shimmer, huge width | 444 Hz |
 | Lindoned X\*\*\*X | pharmacy box on wood | cotton-wool low-pass, heavy compression, far away | 432 Hz |
-| Lindoned ORIGIN | black holographic chrome | authored: reverse-chop gravity, downward frequency-shift spiral, dark echo, huge space | 432 Hz |
+| Lindoned ORIGIN | deep-blue nebula, orbit + star emblem, engraved serif | authored: reverse-chop gravity, downward frequency-shift spiral, dark echo, huge space | 432 Hz |
+| Lindoned slowed + reverb | violet haze, thin lowercase | up to −4 st slower tape, soft top, long wide reverb | 432 Hz |
+| Lindoned sped up | night light streaks + grain, yellow italic | up to +4 st nightcore, brighter, tighter | 444 Hz |
 
 ## Controls
-- **STATE** — Clean + 7 states on the left.
+- **STATE** — Clean + 9 states on the left.
 - **PRESETS** — browser in the header (arrows / click for the list): named presets such as Lindoned Signature, Rewind Ritual, Houston Screw, Chopped Not Slopped, Glitch Prayer, Tape Slowed. A `*` means the preset was edited.
 - **CHOP** — tempo-synced slice repeats on top of any state (or Clean): grid 1/4–1/32, AMOUNT (probability), REPEAT (plays per slice), REVERSE (chance a slice plays backwards).
 - **SLOW** — SPEED 0–50 % lowers pitch like a slowed-down tape (top end follows), WARP adds wow/drift. Real-time effects can't lengthen the track; lower the project tempo for true slowed timing.
-- In Clean, every active module pours its own colour into the glass (SLOW violet, WARP teal, CHOP lime), rendered live.
+- **LINDONED ENGINE** — the 9 bars on the right (SLOW, WARP, HAZE, HEAT, ECHO, SPACE, MORPH, MOTION, CHOP) are trims: drag left/right (±100 %, Shift = fine, double-click = reset). Negative pulls the module out of the state, positive pushes it towards its max — also from Clean. Each trim is an automatable parameter.
+- In Clean, every active module pours its own colour into the glass, rendered live (no pre-recorded video).
+- **SAVE** — saves the current sound plus a custom look as your own preset: colours A / B / glow, LIQUID (marbled paint), ORBS (glowing balls), SHIMMER (iridescent sheen), SIZE, SPEED and one of 10 fonts. Files go to `Documents/Lindonator/Presets/*.lindonator`; they appear under MY PRESETS in the preset list. The look is also stored in the FL project.
 - **DOSE** 0–100 % — 0 is bit-transparent; 1–5 buttons jump to each stage. Description of the stage is shown below.
 - **REFERENCE PITCH** — AUTO (state default, fades in with dose), 432 / 440 / 442 / 444 Hz.
 - **MIX**, **OUTPUT**. Built-in loudness matching keeps stages at similar level.

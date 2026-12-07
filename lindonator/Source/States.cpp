@@ -48,6 +48,18 @@ const StateInfo infos[numStates] = {
         u8"Спираль. Звук бесконечно сползает вниз и не может упасть.",
         u8"Петля. Время перемоталось, эхо отвечает раньше, чем ты сказал.",
         u8"Исток. Трек разобран и собран заново задом наперёд вокруг тебя." } },
+    { "slowed + reverb", u8"медленно и в эхе", 0xffa070ff, 432.0f,
+      { u8"Чуть медленнее. Звук мягче, появился воздух.",
+        u8"Ночь. Тон ниже, хвост ревера тянется за каждой нотой.",
+        u8"3 часа ночи. Всё плывёт, голос глубже, пространство огромное.",
+        u8"Воспоминание. Трек будто играет в пустом зале где-то далеко.",
+        u8"Сон. Медленно, глубоко и бесконечно, звук растворяется в эхе." } },
+    { "sped up", u8"быстрее и выше", 0xffffe21f, 444.0f,
+      { u8"Разгон. Чуть выше и бодрее, звук свежий.",
+        u8"Темп. Голос выше, всё ярче и плотнее.",
+        u8"Nightcore. Трек летит, хай-энд блестит, бочка сжата.",
+        u8"Огни. Всё мелькает, звук яркий, как полосы света из окна машины.",
+        u8"Скорость света. Предельно высоко и ярко, ты летишь вместе с треком." } },
 };
 } // namespace
 
@@ -281,6 +293,37 @@ EngineParams makeParams (int stateIndex, float dose01, float tuningHz)
             e[GainDb] = A (-1.5f);
             break;
 
+        case State::Slowed:
+            e[Pitch] = A (-4.0f);
+            e[Wow] = A (0.08f);
+            e[WowRate] = 0.35f;
+            e[LpHz] = F (20000.0f, 7000.0f);
+            e[LowShelfDb] = A (3.0f);
+            e[HighShelfDb] = A (-2.0f);
+            e[EchoMix] = A (0.12f);
+            e[EchoFb] = 0.35f;
+            e[EchoBeats] = 1.0f;
+            e[EchoToneHz] = 3500.0f;
+            e[ReverbMix] = A (0.55f, 0.8f);
+            e[ReverbSize] = L (1.0f, 1.6f);
+            e[ReverbDecay] = L (2.0f, 8.0f);
+            e[ReverbDamp] = L (0.3f, 0.55f);
+            e[Width] = L (1.0f, 1.4f);
+            e[GainDb] = A (-1.0f);
+            break;
+
+        case State::SpedUp:
+            e[Pitch] = A (4.0f);
+            e[HpHz] = F (20.0f, 40.0f);
+            e[LowShelfDb] = A (-1.5f);
+            e[HighShelfDb] = A (3.0f);
+            e[Comp] = A (0.35f);
+            e[Drive] = A (0.1f);
+            e[ReverbMix] = A (0.12f);
+            e[Width] = L (1.0f, 1.25f);
+            e[GainDb] = A (-0.5f);
+            break;
+
         case State::Count:
             break;
     }
@@ -295,5 +338,56 @@ EngineParams makeParams (int stateIndex, float dose01, float tuningHz)
     e[Pitch] += tuningAmount * 12.0f * std::log2 (hz / 440.0f);
 
     return e;
+}
+
+const char* const moduleNames[numModules] = { "SLOW", "WARP", "HAZE", "HEAT", "ECHO", "SPACE", "MORPH", "MOTION", "CHOP" };
+const char* const moduleParamIds[numModules] = { "tSlow", "tWarp", "tHaze", "tHeat", "tEcho", "tSpace", "tMorph", "tMotion", "tChop" };
+
+void applyTrims (EngineParams& e, const float* trims)
+{
+    static const auto n = EngineParams::neutral();
+    struct Target { P p; float max; bool log; };
+    static const std::vector<Target> groups[numModules] = {
+        { { Pitch, -7.0f, false } },
+        { { Wow, 0.6f, false }, { Drunk, 0.5f, false }, { Flutter, 0.4f, false } },
+        { { LpHz, 1500.0f, true }, { HighShelfDb, -8.0f, false } },
+        { { Drive, 0.8f, false }, { Comp, 0.8f, false } },
+        { { EchoMix, 0.5f, false }, { EchoFb, 0.7f, false } },
+        { { ReverbMix, 0.7f, false }, { ReverbDecay, 10.0f, false }, { ReverbSize, 1.8f, false } },
+        { { PhaserMix, 0.6f, false }, { ShiftMix, 0.5f, false }, { ChorusMix, 0.5f, false } },
+        { { PanDepth, 0.6f, false }, { Pump, 0.6f, false }, { Width, 1.9f, false } },
+        { { Stutter, 0.6f, false } },
+    };
+    for (int m = 0; m < numModules; ++m)
+    {
+        const float t = juce::jlimit (-1.0f, 1.0f, trims[m]);
+        if (std::abs (t) < 0.001f)
+            continue;
+        for (const auto& g : groups[m])
+        {
+            float& v = e[g.p];
+            const float base = n[g.p];
+            if (g.log)
+                v = t < 0.0f ? base * std::pow (v / base, 1.0f + t) : v * std::pow (g.max / v, t);
+            else
+                v = t < 0.0f ? base + (v - base) * (1.0f + t) : v + (g.max - v) * t;
+        }
+        if (m == 6 && t > 0.0f && std::abs (e[ShiftHz]) < 0.1f)
+            e[ShiftHz] = 1.5f;
+    }
+}
+
+std::array<float, numModules> moduleLevels (const EngineParams& e)
+{
+    auto c = [] (float v) { return juce::jlimit (0.0f, 1.0f, v); };
+    return { c (std::abs (e[Pitch]) / 8.0f),
+             c (e[Wow] * 0.7f + e[Drunk] * 1.2f + e[Flutter]),
+             c (std::log2 (20000.0f / e[LpHz]) / 5.0f),
+             c (e[Drive] + e[Comp] * 0.5f),
+             c (e[EchoMix] * 2.0f),
+             c (e[ReverbMix] * 1.6f),
+             c (e[PhaserMix] + e[ShiftMix] + e[ChorusMix] * 0.5f + e[Wah]),
+             c (e[PanDepth] + e[Pump] + e[Trem] + (e[Width] - 1.0f) * 0.5f),
+             c (e[Stutter] * 1.5f) };
 }
 } // namespace lnd

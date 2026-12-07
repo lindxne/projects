@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Lindonator VERSION 0.3.0)
+project(Lindonator VERSION 0.4.0)
 
 set(CMAKE_CXX_STANDARD 17)
 # static MSVC runtime: the plugin loads on machines without the VC++ redistributable
@@ -42,7 +42,10 @@ juce_add_binary_data(LindonatorAssets SOURCES
     Resources/GreatVibes-Regular.ttf
     Resources/Poppins-ExtraBold.ttf
     Resources/Limelight-Regular.ttf
-    Resources/ArchivoBlack-Regular.ttf)
+    Resources/ArchivoBlack-Regular.ttf
+    Resources/Cinzel.ttf
+    Resources/Orbitron.ttf
+    Resources/Raleway-Light.ttf)
 
 set(core_sources Source/States.cpp Source/Presets.cpp Source/Engine.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
 target_sources(Lindonator PRIVATE ${core_sources})

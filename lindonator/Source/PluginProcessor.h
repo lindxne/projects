@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Engine.h"
+#include "Look.h"
 #include "Presets.h"
 #include "States.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -43,6 +44,14 @@ public:
     float getTuningHz() const;
     lnd::EngineParams makeTarget() const; // state params + CHOP overlay
     juce::String getPresetLabel() const;
+
+    // user presets: sound + look, stored as files
+    static juce::File userPresetDir();
+    static juce::Array<juce::File> userPresetFiles();
+    bool saveUserPreset (const juce::File&);
+    bool loadUserPreset (const juce::File&);
+    lnd::Look look; // message thread only
+    juce::String userPresetName; // non-empty while a user preset is loaded
     float getOutputLevel() const noexcept { return outputLevel.load(); }
 
     juce::AudioProcessorValueTreeState apvts;
@@ -65,6 +74,7 @@ private:
     std::atomic<float>* chopReverseParam = nullptr;
     std::atomic<float>* slowParam = nullptr;
     std::atomic<float>* warpParam = nullptr;
+    std::array<std::atomic<float>*, lnd::numModules> trimParams {};
 
     bool matchesPreset (const lnd::Preset&) const;
 

@@ -8,7 +8,7 @@ int main (int argc, char** argv)
     const juce::File outDir (argc > 1 ? juce::String (argv[1]) : juce::File::getCurrentWorkingDirectory().getFullPathName());
     outDir.createDirectory();
 
-    struct Shot { const char* file; int state; float dose; int tuning; float t; int program = -1; float chop = -1.0f; };
+    struct Shot { const char* file; int state; float dose; int tuning; float t; int program = -1; float chop = -1.0f; int custom = 0; };
     const Shot shots[] = {
         { "lindonator-clean.png", -1, 40.0f, 0, 1.0f },
         { "lindonator-weed-stage2.png", 0, 40.0f, 0, 1.3f },
@@ -21,6 +21,11 @@ int main (int argc, char** argv)
         { "lindonator-preset-houston.png", 0, 0.0f, 0, 1.8f, lnd::programForFactoryPreset (3) },
         { "lindonator-clean-modules.png", -1, 0.0f, 0, 4.0f, lnd::programForFactoryPreset (13), 45.0f },
         { "lindonator-preset-glitch.png", -1, 0.0f, 0, 6.0f, lnd::programForFactoryPreset (12) },
+        { "lindonator-slowed-reverb.png", 7, 80.0f, 0, 3.0f },
+        { "lindonator-sped-up.png", 8, 80.0f, 0, 2.2f },
+        { "lindonator-clean-trims.png", -1, 0.0f, 0, 5.0f, -1, -1.0f, 3 },
+        { "lindonator-look-editor.png", 4, 60.0f, 0, 2.0f, -1, -1.0f, 2 },
+        { "lindonator-user-preset.png", 4, 60.0f, 0, 3.5f, -1, -1.0f, 1 },
     };
 
     for (const auto& s : shots)
@@ -34,8 +39,26 @@ int main (int argc, char** argv)
         if (s.chop >= 0.0f)
             proc.apvts.getParameter ("chop")->setValueNotifyingHost (proc.apvts.getParameter ("chop")->convertTo0to1 (s.chop));
 
+        if (s.custom == 1 || s.custom == 2)
+        {
+            proc.look.active = s.custom == 1;
+            proc.look.name = "Night Drive";
+            proc.look.a = juce::Colour (0xff07080b);
+            proc.look.b = juce::Colour (0xff3a1fd6);
+            proc.look.accent = juce::Colour (0xffff5ccf);
+            proc.look.orbs = 0.8f;
+            proc.look.size = 1.3f;
+            proc.look.font = 1;
+            proc.userPresetName = s.custom == 1 ? "Night Drive" : "";
+        }
+        if (s.custom == 3)
+            for (auto [id, v] : { std::pair { "tSpace", 70.0f }, { "tEcho", 50.0f }, { "tHeat", 40.0f }, { "tMotion", 60.0f } })
+                proc.apvts.getParameter (id)->setValueNotifyingHost (proc.apvts.getParameter (id)->convertTo0to1 (v));
+
         lnd::ui::MainView view (proc);
         view.setAnimationTime (s.t);
+        if (s.custom == 2)
+            view.openLookEditor();
         juce::Image img (juce::Image::ARGB, view.getWidth() * 2, view.getHeight() * 2, true);
         {
             juce::Graphics g (img);

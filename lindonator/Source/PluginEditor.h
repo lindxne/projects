@@ -6,8 +6,10 @@ namespace lnd::ui
 {
 struct Fonts
 {
-    juce::Typeface::Ptr manrope, manropeBold, shrikhand, lilita, dmSerif, vibes, poppins, limelight, archivo;
+    juce::Typeface::Ptr manrope, manropeBold, shrikhand, lilita, dmSerif, vibes, poppins, limelight, archivo, cinzel, orbitron, raleway;
     static Fonts& get();
+    static juce::Typeface::Ptr lookFont (int index); // the 10 fonts offered for user looks
+    static const char* lookFontName (int index);
     static juce::Font make (juce::Typeface::Ptr t, float h) { return juce::Font (juce::FontOptions (t).withHeight (h)); }
 };
 
@@ -51,6 +53,30 @@ public:
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float start, float end, juce::Slider&) override;
     int state = noState, stage = 0;
     float time = 0.0f;
+    const Theme* theme = nullptr;
+};
+
+// Side panel that edits the look of a user preset and saves it.
+class LookEditor : public juce::Component
+{
+public:
+    LookEditor (Look& look, const Theme& theme);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseUp (const juce::MouseEvent&) override;
+    std::function<void()> onChange, onCancel;
+    std::function<void (const juce::String&)> onSave;
+    static constexpr int numSwatches = 20;
+
+private:
+    juce::Rectangle<float> swatch (int slot, int i) const;
+    juce::Rectangle<float> fontButton (int i) const;
+    void changed();
+    Look& look;
+    const Theme& theme;
+    juce::TextEditor name;
+    juce::Slider liquid, orbs, shimmer, size, speed;
+    juce::TextButton save { "SAVE" }, cancel { "CANCEL" };
 };
 
 class MainView : public juce::Component, private juce::Timer
@@ -61,12 +87,17 @@ public:
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
 
     static constexpr int baseWidth = 1040, baseHeight = 760;
     void setAnimationTime (float t) { time = t; }
+    void openLookEditor();
+    static constexpr int customVis = -2; // visual id of a user look
 
 private:
     void timerCallback() override;
@@ -82,7 +113,12 @@ private:
     juce::Rectangle<float> tuningSegment (int i) const;
     juce::Rectangle<float> chopSegment (int i) const;
     juce::Rectangle<float> presetButton (int i) const; // 0 = prev, 1 = name, 2 = next
+    juce::Rectangle<float> barArea (int i) const;
+    juce::Rectangle<float> saveButton() const { return { 668, 20, 64, 32 }; }
     void loadProgram (int program);
+    void closeLookEditor (bool keep);
+    const Theme& theme();
+    void paintLookBackground (juce::Graphics&);
 
     LindonatorProcessor& proc;
     LookAndFeel lnf;
@@ -94,6 +130,14 @@ private:
     std::unique_ptr<juce::ParameterAttachment> stateAtt, tuningAtt, chopRateAtt;
     int stateIndex = noState, tuningIndex = 0, chopRateIndex = 1, hoverRow = -1, hoverStage = -1, hoverTuning = -1, hoverChop = -1, hoverPreset = -1;
     float time = 0.0f, level = 0.0f;
+    int vis = noState, dragBar = -1, hoverBar = -1;
+    float dragStart = 0.0f;
+    Theme lookTheme;
+    juce::Image lookImg;
+    float lookImgTime = -1.0f;
+    std::unique_ptr<LookEditor> lookEditor;
+    Look lookBeforeEdit;
+    juce::String nameBeforeEdit;
 };
 } // namespace lnd::ui
 

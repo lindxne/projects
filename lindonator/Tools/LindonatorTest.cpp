@@ -213,6 +213,73 @@ int main()
         CHECK (q.getCurrentProgram() == lnd::programForFactoryPreset (0), "program saved with state");
     }
 
+    // engine trims: every module can be pushed up from Clean and pulled down in a state
+    {
+        LindonatorProcessor p;
+        p.prepareToPlay (48000.0, 512);
+        const auto neutral = p.makeTarget();
+        for (int m = 0; m < lnd::numModules; ++m)
+        {
+            setParam (p, lnd::moduleParamIds[m], 100.0f);
+            const auto up = lnd::moduleLevels (p.makeTarget());
+            CHECK (up[(size_t) m] > lnd::moduleLevels (neutral)[(size_t) m] + 0.2f, juce::String ("trim up ") + lnd::moduleNames[m]);
+            juce::Random rng (7 + m);
+            float rms = 0.0f;
+            bool finite = true;
+            render (p, 48000.0, 512, 1.0, rng, false, rms, finite);
+            CHECK (finite, juce::String ("trim finite ") + lnd::moduleNames[m]);
+            setParam (p, lnd::moduleParamIds[m], 0.0f);
+        }
+        CHECK (p.makeTarget().v == neutral.v, "trims at 0 = no change");
+        setParam (p, "state", 8.0f); // slowed + reverb
+        setParam (p, "dose", 100.0f);
+        const auto st = lnd::moduleLevels (p.makeTarget());
+        setParam (p, "tSpace", -100.0f);
+        setParam (p, "tSlow", -100.0f);
+        const auto e = p.makeTarget();
+        CHECK (st[5] > 0.5f && e[lnd::ReverbMix] < 1e-4f && std::abs (e[lnd::Pitch]) < 1e-4f, "trim down removes module");
+        CHECK (p.getPresetLabel().endsWith ("*") || p.getPresetLabel() != lnd::programPreset (p.getCurrentProgram()).name, "trims mark preset edited");
+    }
+
+    // new states: slowed + reverb is lower and wetter, sped up is higher
+    {
+        const auto sr = lnd::makeParams ((int) lnd::State::Slowed, 1.0f, 440.0f);
+        const auto su = lnd::makeParams ((int) lnd::State::SpedUp, 1.0f, 440.0f);
+        CHECK (sr[lnd::Pitch] < -3.0f && sr[lnd::ReverbMix] > 0.4f, "slowed + reverb params");
+        CHECK (su[lnd::Pitch] > 3.0f && su[lnd::ReverbMix] < 0.2f, "sped up params");
+    }
+
+    // user preset with look: save to file, load back, persists in project state
+    {
+        LindonatorProcessor p;
+        setParam (p, "state", 9.0f);
+        setParam (p, "dose", 70.0f);
+        setParam (p, "tEcho", 40.0f);
+        p.look.a = juce::Colour (0xff112233);
+        p.look.orbs = 0.9f;
+        p.look.size = 1.6f;
+        p.look.font = 9;
+        const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lnd-test").getChildFile ("Night Drive.lindonator");
+        CHECK (p.saveUserPreset (file), "save user preset");
+        LindonatorProcessor q;
+        CHECK (q.loadUserPreset (file), "load user preset");
+        CHECK (q.getStateIndex() == 8 && std::abs (q.getDose01() - 0.7f) < 0.01f, "user preset sound");
+        CHECK (std::abs (q.apvts.getRawParameterValue ("tEcho")->load() - 40.0f) < 0.1f, "user preset trims");
+        CHECK (q.look.active && q.look.a == juce::Colour (0xff112233) && q.look.font == 9 && std::abs (q.look.size - 1.6f) < 1e-3f, "user preset look");
+        CHECK (q.getPresetLabel() == "Night Drive", "user preset label");
+        juce::MemoryBlock mb;
+        q.getStateInformation (mb);
+        LindonatorProcessor r;
+        r.setStateInformation (mb.getData(), (int) mb.getSize());
+        CHECK (r.look.active && r.look.orbs > 0.89f && r.getPresetLabel() == "Night Drive", "look saved in project");
+        CHECK (! r.apvts.state.getChildWithName ("LOOK").isValid(), "look not inside apvts tree");
+        r.setCurrentProgram (0);
+        CHECK (! r.look.active && r.getPresetLabel() == "Clean", "factory program clears look");
+        auto bad = lnd::Look::fromTree (juce::ValueTree ("LOOK").setProperty ("font", 99, nullptr).setProperty ("size", 50.0f, nullptr));
+        CHECK (bad.font == lnd::numLookFonts - 1 && bad.size <= 2.0f, "look bounds");
+        file.getParentDirectory().deleteRecursively();
+    }
+
     std::printf (failures == 0 ? "ALL TESTS PASSED\n" : "%d FAILURES\n", failures);
     return failures == 0 ? 0 : 1;
 }

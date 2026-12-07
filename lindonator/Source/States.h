@@ -14,6 +14,8 @@ enum class State
     Molly,
     Pills,
     Origin, // authored signature state
+    Slowed,
+    SpedUp,
     Count
 };
 
@@ -41,4 +43,13 @@ juce::String stageDescription (int stateIndex, float dose01);
 
 // tuningHz: reference pitch for A4; 0 = Auto (state default, faded in with dose).
 EngineParams makeParams (int stateIndex, float dose01, float tuningHz);
+
+// Engine modules shown (and trimmable) on the right panel.
+constexpr int numModules = 9;
+extern const char* const moduleNames[numModules];   // SLOW WARP HAZE HEAT ECHO SPACE MORPH MOTION CHOP
+extern const char* const moduleParamIds[numModules];
+// trims: -1..+1 per module. Negative pulls the module towards neutral, positive pushes it towards its maximum.
+void applyTrims (EngineParams& e, const float* trims);
+// 0..1 level of every module for display.
+std::array<float, numModules> moduleLevels (const EngineParams& e);
 } // namespace lnd
