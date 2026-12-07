@@ -13,7 +13,7 @@ enum class State
     Trip,
     Molly,
     Pills,
-    Origin, // authored signature state
+    Origin, // authored signature state, shown as LINDONE
     Slowed,
     SpedUp,
     Count

@@ -130,44 +130,6 @@ constexpr juce::uint32 mollyPills[] = { 0xff9fd6c9, 0xfff4a9c0, 0xfff5e08a, 0xff
 
 Colour holo (float t) { return cyclic ({ 0xff3cffd8, 0xff7a5cff, 0xffff5ccf, 0xffc8ff3c, 0xff3cc8ff }, t); }
 
-juce::Path fourPointStar (juce::Point<float> c, float rx, float ry, float inner)
-{
-    juce::Path p;
-    for (int k = 0; k < 8; ++k)
-    {
-        const float a = (float) k * juce::MathConstants<float>::pi * 0.25f;
-        const float r = k % 2 == 0 ? 1.0f : 0.0f;
-        const float x = r > 0.0f ? rx * std::sin (a) : inner * std::sin (a), y = r > 0.0f ? -ry * std::cos (a) : -inner * std::cos (a);
-        k == 0 ? p.startNewSubPath (c.x + x, c.y + y) : p.lineTo (c.x + x, c.y + y);
-    }
-    p.closeSubPath();
-    return p;
-}
-
-// ORIGIN emblem: orbit swoosh + four-point star
-void drawEmblem (juce::Graphics& g, juce::Point<float> c, float s)
-{
-    juce::Path swoosh;
-    swoosh.addEllipse (-150.0f * s, -40.0f * s, 300.0f * s, 80.0f * s);
-    swoosh.addEllipse (-138.0f * s, -36.0f * s, 276.0f * s, 64.0f * s);
-    swoosh.setUsingNonZeroWinding (false);
-    const auto tr = juce::AffineTransform::rotation (-0.24f).translated (c);
-    g.setColour (Colour (0x99000814));
-    g.fillPath (swoosh, tr.translated (4.0f, 6.0f));
-    g.setGradientFill (juce::ColourGradient (Colour (0xffffffff), c.x - 120.0f * s, c.y - 40.0f * s, Colour (0xffa9bdd8), c.x + 120.0f * s, c.y + 40.0f * s, false));
-    g.fillPath (swoosh, tr);
-
-    g.setGradientFill (juce::ColourGradient (Colour (0x88cfe3ff), c.x, c.y, Colour (0x00cfe3ff), c.x + 70.0f * s, c.y, true));
-    g.fillEllipse (c.x - 70.0f * s, c.y - 70.0f * s, 140.0f * s, 140.0f * s);
-    const auto star = fourPointStar (c, 64.0f * s, 46.0f * s, 8.0f * s);
-    const auto small = fourPointStar (c, 22.0f * s, 22.0f * s, 5.0f * s);
-    g.setColour (Colour (0x99000814));
-    g.fillPath (star, juce::AffineTransform::translation (4.0f, 6.0f));
-    g.setColour (juce::Colours::white);
-    g.fillPath (small, juce::AffineTransform::rotation (juce::MathConstants<float>::pi * 0.25f, c.x, c.y));
-    g.fillPath (star);
-}
-
 Theme makeLookTheme (const Look& l)
 {
     const auto& f = Fonts::get();
@@ -345,18 +307,19 @@ const Theme& themeFor (int state)
         pills.knobInk = c (0xffd81b8c);
 
         auto& origin = t[1 + (int) State::Origin];
-        origin.side = { c (0xa6061226), c (0x33a8c8ff), c (0xffeef4ff), c (0xff8aa0c0), c (0xffdfe9ff), c (0xff0a1a33), 1.0f, true };
+        origin.side = { c (0x29ffffff), c (0x47ffffff), c (0xffffffff), c (0xb3ffffff), c (0xfff7f7f7), c (0xff111111), 1.0f, true };
         origin.centre = origin.side;
         origin.centre.visible = false;
-        origin.radius = 12.0f;
-        origin.title = f.cinzel;
-        origin.label = f.cinzel;
-        origin.titleFill = c (0xfff4f7fb);
-        origin.titleShadow = c (0xcc000814);
-        origin.titleHeight = 66.0f;
-        origin.titleScaleX = 1.15f;
-        origin.ink = c (0xffeef4ff);
-        origin.knobInk = c (0xffffffff);
+        origin.radius = 22.0f;
+        origin.title = f.lilita;
+        origin.label = f.manropeBold;
+        origin.titleFill = c (0xff2f9e3c);
+        origin.titleStroke = c (0xffffd21f);
+        origin.titleStroke_ = 5.0f;
+        origin.titleShadow = c (0x59000000);
+        origin.titleHeight = 98.0f;
+        origin.ink = c (0xffffffff);
+        origin.knobInk = c (0xff111111);
 
         auto& slowed = t[1 + (int) State::Slowed];
         slowed.side = { c (0x8c1a0c5c), c (0x33ffffff), c (0xffffffff), c (0xffc8b8ff), c (0xffe0d0ff), c (0xff2a1080), 1.0f, true };
@@ -422,19 +385,13 @@ juce::Image Backdrop::render (int state, int w, int h, float t, int seed)
             }
             else if (state == (int) State::Origin)
             {
-                if (seed == 1)
-                {
-                    const float band = 0.5f + 0.5f * std::sin ((v * 2.2f - u * 0.4f + fbm (u * 3.0f, v * 2.0f, s) * 0.8f + t * 0.03f) * 6.0f);
-                    col = Colour (0xff8c9db6).interpolatedWith (Colour (0xffffffff), smooth (0.15f, 0.85f, band));
-                }
-                else
-                {
-                    const float qx = fbm (u * 2.4f + t * 0.02f, v * 1.6f, s), qy = fbm (u * 2.4f + 3.1f, v * 1.6f + 1.7f - t * 0.015f, s + 5);
-                    const float n = fbm (u * 2.4f + 2.2f * qx, v * 1.6f + 2.2f * qy, s + 9);
-                    col = Colour (0xff01040c).interpolatedWith (Colour (0xff0a2650), smooth (0.25f, 0.7f, n))
-                              .interpolatedWith (Colour (0xff2f6fae), std::pow (smooth (0.5f, 0.9f, n), 1.6f))
-                              .interpolatedWith (Colour (0xffa8d0f0), std::pow (smooth (0.7f, 1.0f, n), 3.0f) * 0.6f);
-                }
+                // soft, out-of-focus warm brown / mauve, like a blurred photo behind frosted glass
+                const float qx = fbm (u * 1.2f + t * 0.01f, v * 0.9f, s), qy = fbm (u * 1.2f + 3.1f, v * 0.9f + 1.7f - t * 0.008f, s + 5);
+                const float n = fbm (u * 1.2f + 1.4f * qx, v * 0.9f + 1.4f * qy, s + 9);
+                col = Colour (0xff2b2422).interpolatedWith (Colour (0xff5b4a4c), smooth (0.3f, 0.75f, n))
+                          .interpolatedWith (Colour (0xff8a6f72), std::pow (smooth (0.55f, 0.95f, n), 2.0f) * 0.7f)
+                          .interpolatedWith (Colour (0xffb08a74), std::pow (smooth (0.6f, 1.0f, qx), 2.0f) * 0.35f);
+                col = col.interpolatedWith (Colour (0xff1e1a19), smooth (0.3f, 0.8f, std::hypot (u - 0.5f, v - 0.45f)) * 0.55f);
             }
             else if (state == (int) State::Slowed)
             {
@@ -478,7 +435,7 @@ void Backdrop::update (int state, float time)
         return;
     if (state != forState || animated (state))
         img = render (state, 260, 165, time);
-    titleTex = state == (int) State::Trip || state == (int) State::Origin ? render (state, 240, 90, time * 0.5f, 1) : juce::Image();
+    titleTex = state == (int) State::Trip ? render (state, 240, 90, time * 0.5f, 1) : juce::Image();
     forState = state;
     lastTime = time;
 }
@@ -606,16 +563,9 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int 
             }
             case (int) State::Origin:
             {
-                g.setGradientFill (juce::ColourGradient (Colour (0xff2a63a8), c.x - br * 0.4f, c.y - br * 0.5f, Colour (0xff020a1a), c.x + br, c.y + br, true));
+                juce::DropShadow (Colour (0x55000000), big ? 26 : 10, { 0, big ? 8 : 3 }).drawForPath (g, [&] { juce::Path p; p.addEllipse (body); return p; }());
+                g.setGradientFill (juce::ColourGradient (Colour (0xffffffff), c.x, body.getY(), Colour (0xffe9e6e4), c.x, body.getBottom(), false));
                 g.fillEllipse (body);
-                for (int k = 0; k < 48; ++k)
-                {
-                    const float a = start + (float) k / 47.0f * (end - start);
-                    g.setColour (juce::Colours::white.withAlpha (a <= angle ? 0.75f : 0.15f));
-                    g.drawLine ({ c.getPointOnCircumference (br - 10.0f, a), c.getPointOnCircumference (br - 4.0f, a) }, 1.5f);
-                }
-                g.setColour (Colour (0xffc8d6ea));
-                g.drawEllipse (body, 2.0f);
                 break;
             }
             case (int) State::Pills:
@@ -717,9 +667,28 @@ MainView::MainView (LindonatorProcessor& p) : proc (p)
                 g.fillRect (86.0f, 28.0f, 16.0f, 22.0f);
                 break;
             case (int) State::Origin:
-                g.setColour (juce::Colours::white);
-                g.fillPath (fourPointStar ({ 56.0f, 56.0f }, 34.0f, 26.0f, 5.0f));
+            {
+                g.setGradientFill (juce::ColourGradient (Colour (0xffded8cf), 0, 0, Colour (0xffaaa298), 112, 112, false));
+                g.fillAll();
+                for (auto [x0, col] : { std::pair { 20.0f, 0xffe86a6au }, { 34.0f, 0xff6ab0e8u }, { 48.0f, 0xff8fd06au }, { 62.0f, 0xffe8c46au } })
+                {
+                    g.setColour (Colour (col));
+                    g.drawLine (x0 + 40.0f, 112.0f, x0 + 58.0f, 40.0f, 4.0f);
+                }
+                const juce::uint32 buns[] = { 0xfff3b58f, 0xffb59be8, 0xff8fb8f0 };
+                for (int k = 0; k < 3; ++k)
+                {
+                    const Rectangle<float> bun (16.0f + (float) k * 2.0f, 74.0f - (float) k * 20.0f, 58.0f - (float) k * 4.0f, 28.0f);
+                    g.setColour (Colour (buns[k]));
+                    g.fillRoundedRectangle (bun, 14.0f);
+                    g.setColour (Colour (buns[k]).darker (0.5f));
+                    g.drawRoundedRectangle (bun, 14.0f, 1.5f);
+                }
+                g.setColour (Colour (0xff2a2a40));
+                g.fillEllipse (34.0f, 43.0f, 4.0f, 4.0f);
+                g.fillEllipse (50.0f, 43.0f, 4.0f, 4.0f);
                 break;
+            }
             case noState:
                 g.setGradientFill (juce::ColourGradient (Colour (0xff55585e), 0, 0, Colour (0xff232428), 112, 112, false));
                 g.fillAll();
@@ -951,11 +920,6 @@ void MainView::paintBackground (juce::Graphics& g)
         default:
             g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
             g.drawImage (backdrop.image(), bounds);
-            if (vis == (int) State::Origin)
-            {
-                g.setGradientFill (juce::ColourGradient (Colour (0x00000000), 520, 300, Colour (0xb0000000), 1040, (float) baseHeight, true));
-                g.fillAll();
-            }
             if (vis == (int) State::Green)
             {
                 g.setGradientFill (juce::ColourGradient (Colour (0x00000000), 560, 300, Colour (0xcc000000), 1040, (float) baseHeight, true));
@@ -967,13 +931,17 @@ void MainView::paintBackground (juce::Graphics& g)
                 g.fillRect (bounds.withHeight (120.0f));
             }
             if (vis == (int) State::Origin)
-                for (int k = 0; k < 160; ++k)
+            {
+                // drifting pastel glows: blue, violet, peach
+                const juce::uint32 glows[] = { 0x338fb8f0, 0x33b59be8, 0x33f3b58f };
+                for (int k = 0; k < 3; ++k)
                 {
-                    const float x = hash (k, 0, 77) * bounds.getWidth(), y = hash (k, 1, 77) * bounds.getHeight();
-                    const float r = 0.5f + 1.4f * std::pow (hash (k, 2, 77), 3.0f);
-                    g.setColour (juce::Colours::white.withAlpha (0.25f + 0.6f * (0.5f + 0.5f * std::sin (time * (0.6f + hash (k, 3, 77)) + (float) k))));
-                    g.fillEllipse (x - r, y - r, r * 2.0f, r * 2.0f);
+                    const float ph = (float) k * 2.1f;
+                    const float x = 520.0f + 330.0f * std::sin (time * 0.07f + ph), y = 400.0f + 220.0f * std::cos (time * 0.05f + ph * 1.3f), rr = 300.0f;
+                    g.setGradientFill (juce::ColourGradient (Colour (glows[k]), x, y, Colour (glows[k]).withAlpha (0.0f), x + rr, y, true));
+                    g.fillEllipse (x - rr, y - rr, rr * 2.0f, rr * 2.0f);
                 }
+            }
             break;
     }
     if (vis == (int) State::Trip || vis == (int) State::Green || vis == (int) State::SpedUp || vis == (int) State::Slowed)
@@ -1169,10 +1137,7 @@ void MainView::paintCentre (juce::Graphics& g)
     const auto& f = Fonts::get();
     const float d = proc.getDose01();
     const int stage = stageForDose (d);
-    const bool origin = vis == (int) State::Origin;
-    const Rectangle<float> titleArea = origin ? Rectangle<float> (300, 172, 440, 68) : Rectangle<float> (300, 104, 440, 108);
-    if (origin)
-        drawEmblem (g, { 520.0f, 128.0f }, 1.0f);
+    const Rectangle<float> titleArea (300, 104, 440, 108);
     const juce::String name = vis == customVis ? proc.look.name
                               : stateIndex < 0 ? juce::String ("LINDONATOR")
                                                : juce::String (stateInfo (stateIndex).name);
@@ -1185,8 +1150,8 @@ void MainView::paintCentre (juce::Graphics& g)
     w.stroke = th.titleStroke;
     w.strokeW = th.titleStroke_;
     w.shadow = th.titleShadow;
-    w.texture = vis == (int) State::Trip || vis == (int) State::Origin ? &backdrop.titleTexture() : nullptr;
-    w.kerning = vis == noState ? 0.08f : (origin ? 0.06f : 0.0f);
+    w.texture = vis == (int) State::Trip ? &backdrop.titleTexture() : nullptr;
+    w.kerning = vis == noState ? 0.08f : 0.0f;
     drawWord (g, name, titleArea, w);
 
     const auto labelCol = vis == (int) State::Molly ? Colour (0xffc6a43f) : (vis == (int) State::Green ? th.titleFill : sf.dim);
@@ -1202,8 +1167,6 @@ void MainView::paintCentre (juce::Graphics& g)
         }
         drawText (g, "Triple Lindoned", below.translated (0, 2), th.label, 30.0f, sf.text, juce::Justification::centred);
     }
-    else if (origin)
-        ;
     else if (vis == noState)
         drawText (g, juce::String ("NO PRESET"), above, f.manropeBold, 11.0f, sf.dim, juce::Justification::centred, 0.3f);
     else

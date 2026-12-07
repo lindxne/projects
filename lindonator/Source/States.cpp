@@ -42,12 +42,12 @@ const StateInfo infos[numStates] = {
         "Heavy. Slower and duller, the music is somewhere near but not here.",
         "Underwater. The sound is distant and squeezed, time is thick.",
         "Blackout. Only a warm hum and long dragging tails remain." } },
-    { "ORIGIN", "signature", 0xffdfe9ff, 432.0f,
+    { "LINDONE", "soft stack", 0xff2f9e3c, 432.0f,
       { "Shift. The sound moved back a little, the edges started to flicker.",
         "Reverse gravity. Pieces of the track turn around and fly backwards.",
         "Spiral. The sound keeps sliding down and never lands.",
         "Loop. Time rewound, the echo answers before you speak.",
-        "Origin. The track is taken apart and rebuilt backwards around you." } },
+        "Lindone. The track is taken apart and rebuilt backwards around you." } },
     { "slowed + reverb", "slow & echo", 0xffa070ff, 432.0f,
       { "A bit slower. Softer sound, more air.",
         "Night. Lower pitch, a reverb tail follows every note.",
@@ -72,6 +72,8 @@ juce::String stateDisplayName (int index)
 {
     if (index < 0)
         return "Clean";
+    if (index == (int) State::Origin)
+        return stateInfo (index).name;
     return "Lindoned " + juce::String (stateInfo (index).name);
 }
 

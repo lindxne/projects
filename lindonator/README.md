@@ -15,7 +15,7 @@ Before a state is picked the plugin is a clean grey glass panel and audio passes
 | Lindoned L\*D | psychedelic marble | frequency shift, phaser, morphing echoes | 432 Hz |
 | Lindoned M\*\*\*Y | pastel tablets | bright, kick-pumping, chorus shimmer, huge width | 444 Hz |
 | Lindoned X\*\*\*X | pharmacy box on wood | cotton-wool low-pass, heavy compression, far away | 432 Hz |
-| Lindoned ORIGIN | deep-blue nebula, orbit + star emblem, engraved serif | authored: reverse-chop gravity, downward frequency-shift spiral, dark echo, huge space | 432 Hz |
+| LINDONE | chunky green logo with yellow outline, frosted glass over a blurred warm brown backdrop, white pill buttons, pastel glows | authored: reverse-chop gravity, downward frequency-shift spiral, dark echo, huge space | 432 Hz |
 | Lindoned slowed + reverb | violet haze, thin lowercase | up to −4 st slower tape, soft top, long wide reverb | 432 Hz |
 | Lindoned sped up | night light streaks + grain, yellow italic | up to +4 st nightcore, brighter, tighter | 444 Hz |
 
