@@ -247,7 +247,7 @@ juce::Image Backdrop::render (int state, int w, int h, float t, int seed)
     const bool wood = state == (int) State::Pills;
     if (! animated (state) && ! wood)
         return {};
-    juce::Image img (juce::Image::RGB, w, h, false);
+    juce::Image img (juce::Image::ARGB, w, h, false, juce::SoftwareImageType());
     juce::Image::BitmapData bd (img, juce::Image::BitmapData::writeOnly);
     const int s = 11 + seed * 101;
     for (int y = 0; y < h; ++y)
@@ -479,7 +479,7 @@ MainView::MainView (LindonatorProcessor& p) : proc (p)
     for (int i = 0; i <= numStates; ++i)
     {
         const int s = i - 1;
-        juce::Image img (juce::Image::ARGB, 112, 112, true);
+        juce::Image img (juce::Image::ARGB, 112, 112, true, juce::SoftwareImageType());
         juce::Graphics g (img);
         juce::Path clip;
         clip.addRoundedRectangle (0.0f, 0.0f, 112.0f, 112.0f, 18.0f);
@@ -530,7 +530,7 @@ MainView::MainView (LindonatorProcessor& p) : proc (p)
         thumbs[(size_t) i] = img;
     }
 
-    grain = juce::Image (juce::Image::ARGB, 520, 330, true);
+    grain = juce::Image (juce::Image::ARGB, 520, 330, true, juce::SoftwareImageType());
     {
         juce::Random rng (7);
         juce::Image::BitmapData bd (grain, juce::Image::BitmapData::writeOnly);
@@ -547,6 +547,15 @@ MainView::~MainView() { setLookAndFeel (nullptr); }
 
 void MainView::timerCallback()
 {
+   #if JUCE_WINDOWS
+    // Direct2D drops the whole editor in some hosts (FL Studio) after a state switch; draw in software.
+    if (auto* peer = getPeer())
+    {
+        const int sw = peer->getAvailableRenderingEngines().indexOf ("Software Renderer");
+        if (sw >= 0 && peer->getCurrentRenderingEngine() != sw)
+            peer->setCurrentRenderingEngine (sw);
+    }
+   #endif
     time += 1.0f / 30.0f;
     level = proc.getOutputLevel();
     repaint();
