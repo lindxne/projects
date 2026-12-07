@@ -747,7 +747,15 @@ MainView::MainView (LindonatorProcessor& p) : proc (p)
     startTimerHz (30);
 }
 
-MainView::~MainView() { setLookAndFeel (nullptr); }
+MainView::~MainView()
+{
+    if (lookEditor != nullptr)
+    {
+        proc.look = lookBeforeEdit;
+        proc.userPresetName = nameBeforeEdit;
+    }
+    setLookAndFeel (nullptr);
+}
 
 void MainView::timerCallback()
 {
