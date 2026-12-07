@@ -95,7 +95,7 @@ lnd::EngineParams LindonatorProcessor::makeTarget() const
     const float chop = chopParam->load() * 0.01f;
     if (chop > 0.0f)
     {
-        e[lnd::Stutter] = juce::jmax (e[lnd::Stutter], chop);
+        e[lnd::Stutter] = chop; // explicit CHOP takes over the state's own stutter
         e[lnd::StutGrid] = lnd::chopGridForIndex ((int) chopRateParam->load());
         e[lnd::StutRepeats] = std::round (chopRepeatParam->load());
         e[lnd::StutReverse] = chopReverseParam->load() * 0.01f;
