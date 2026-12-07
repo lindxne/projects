@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_shadow(12)
 	sprite = Sprite2D.new()
 	sprite.texture = Art.player_frames["down"][0]
-	sprite.position = Vector2(0, -7)
+	sprite.position = Vector2(0, -9)
 	add_child(sprite)
 	arc = Sprite2D.new()
 	arc.texture = Art.swing_arc
@@ -114,7 +114,7 @@ func _animate(delta: float, moving: bool) -> void:
 	var frame := 0
 	if moving:
 		anim_t += delta
-		frame = int(anim_t * 8.0) % 2
+		frame = 1 + int(anim_t * 8.0) % 4
 	sprite.texture = Art.player_frames[key][frame]
 
 func start_swing() -> void:

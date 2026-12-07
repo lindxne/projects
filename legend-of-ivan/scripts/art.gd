@@ -7,7 +7,7 @@ const ATLAS_COLS := 16
 var tiles_texture: ImageTexture
 var player_frames := {}
 var npc_textures: Array = []
-var old_man_texture: ImageTexture
+var old_man_texture: Texture2D
 var enemy_frames := {}
 var boss_frames: Array = []
 var sword_texture: ImageTexture
@@ -28,128 +28,6 @@ var _ox := 0
 var _oy := 0
 var _rng := RandomNumberGenerator.new()
 
-const PLAYER_DOWN := [
-	"................",
-	"................",
-	".....KKKKKK.....",
-	"....KHHhHHHK....",
-	"...KHHhHHHHHK...",
-	"..KHHHHHHHHHHK..",
-	"..KHHSSSSSSHHK..",
-	"..KHSSSSSSSSHK..",
-	"..KSSWKSSKWSSK..",
-	"..KSSWKSSKWSSK..",
-	"..KsSSSSSSSSsK..",
-	"...KsSSrrSSsK...",
-	"....KKSSSSKK....",
-	"...KBBKKKKBBK...",
-	"..KSBBBbbBBBSK..",
-	"..KSBBBBBBBBSK..",
-	"..KsKBBBBBBKsK..",
-	"...KKbbbbbbKK...",
-	"....KJJJJJJK....",
-]
-const LEGS_DOWN_A := ["....KJJKKJJK....", "....KJJKKWWK....", "....KWWK.KK....."]
-const LEGS_DOWN_B := ["....KJJKKJJK....", "....KWWKKJJK....", ".....KK.KWWK...."]
-const PLAYER_UP := [
-	"................",
-	"................",
-	".....KKKKKK.....",
-	"....KHHhHHHK....",
-	"...KHHhHHHHHK...",
-	"..KHHHHHHHHHHK..",
-	"..KHHHHHhHHHHK..",
-	"..KHHHHHHHHHHK..",
-	"..KHHHHHHHHHHK..",
-	"..KHHHHHHHHHHK..",
-	"..KsHHHHHHHHsK..",
-	"...KHHHHHHHHK...",
-	"....KKHHHHKK....",
-	"...KBBKKKKBBK...",
-	"..KSBBBBBBBBSK..",
-	"..KSBBBbbBBBSK..",
-	"..KsKBBBBBBKsK..",
-	"...KKbbbbbbKK...",
-	"....KJJJJJJK....",
-]
-const PLAYER_SIDE := [
-	"................",
-	"................",
-	"....KKKKKK......",
-	"...KHHhHHHK.....",
-	"..KHHhHHHHHK....",
-	"..KHHHHHHHHHK...",
-	"..KHHHHSSSSSK...",
-	"..KHHHSSSSSSK...",
-	"..KHHSSSSWKSK...",
-	"..KHHSSSSWKSK...",
-	"..KHsSSSSSSSK...",
-	"...KsSSSSSrK....",
-	"....KKSSSSK.....",
-	"....KBBBBK......",
-	"...KBBBBbSK.....",
-	"...KBBBBbSK.....",
-	"...KBBBBsK......",
-	"....KbbbbK......",
-	"....KJJJJK......",
-]
-const LEGS_SIDE_A := ["....KJJJJK......", "...KJJKKJJK.....", "...KWWK.KWWK...."]
-const LEGS_SIDE_B := ["....KJJJJK......", "....KJJJJK......", "....KWWWWK......"]
-
-const SLIME := [
-	"................",
-	"................",
-	"................",
-	"................",
-	"................",
-	"......KKKK......",
-	"....KKGGGGKK....",
-	"...KGGGGGGGGK...",
-	"..KGGWKGGWKGGK..",
-	"..KGGWKGGWKGGK..",
-	".KGGGGGGGGGGGGK.",
-	".KGLGGGGGGGGGGK.",
-	".KgGGGGGGGGGGgK.",
-	"..KggggggggggK..",
-	"...KKKKKKKKKK...",
-	"................",
-]
-const GOBLIN := [
-	"................",
-	".....KKKKKK.....",
-	"..K.KOOOOOOK.K..",
-	"..KKOOOOOOOOKK..",
-	"...KORKOOKROK...",
-	"...KOOOOOOOOK...",
-	"....KOKKKKOK....",
-	".....KOOOOK.....",
-	"....KTTTTTTK....",
-	"...KOTTTTTTOK...",
-	"...KOTTTTTTOK...",
-	"....KTTTTTTK....",
-	"....KTTKKTTK....",
-	"....KOOK.KOOK...",
-	"....KKK...KKK...",
-	"................",
-]
-const SKELETON := [
-	"................",
-	".....KKKKKK.....",
-	"....KXXXXXXK....",
-	"....KXKXXKXK....",
-	"....KXKXXKXK....",
-	"....KXXXXXXK....",
-	".....KXKKXK.....",
-	"......KXXK......",
-	"....KKXXXXKK....",
-	"...KX.KXXK.XK...",
-	"...KX.KXXK.XKB..",
-	"......KXXK...B..",
-	".....KX..XK..B..",
-	".....KX..XK.....",
-	"....KXX..XXK....",
-	"................",
-]
 const HEART := [
 	".KK...KK.",
 	"KRRK.KRRK",
@@ -245,11 +123,6 @@ func _sprite_image(rows: Array, pal: Dictionary) -> Image:
 			if pal.has(ch):
 				img.set_pixel(x, y, pal[ch])
 	return img
-
-func _shifted(img: Image, dy: int) -> ImageTexture:
-	var out := Image.create(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8)
-	out.blit_rect(img, Rect2i(0, 0, img.get_width(), img.get_height() - absi(dy)), Vector2i(0, maxi(dy, 0)))
-	return ImageTexture.create_from_image(out)
 
 # ---------------------------------------------------------------- tiles
 # Minish Cap-like look: bright grass, outlined terrain edges that depend on the
@@ -720,85 +593,28 @@ func _rock() -> void:
 
 # ---------------------------------------------------------------- characters
 
-func _person(head: Array, legs: Array, pal: Dictionary) -> ImageTexture:
-	var rows := head.duplicate()
-	rows.append_array(legs)
-	return sprite(rows, pal)
-
-func _person_pal(hair: Color, shirt: Color, pants: Color) -> Dictionary:
-	return {
-		"K": _c(40, 24, 32), "H": hair, "h": hair.lightened(0.3), "S": _c(250, 204, 156), "s": _c(218, 154, 112),
-		"r": _c(196, 92, 80), "B": shirt, "b": shirt.darkened(0.3), "J": pants, "W": _c(240, 240, 240),
-	}
+func _cells(sheet: String, w: int, h: int, row: int, count: int, col := 0, vertical := false) -> Array:
+	var tex := load("res://sprites/%s.png" % sheet) as Texture2D
+	var out := []
+	for i in count:
+		var a := AtlasTexture.new()
+		a.atlas = tex
+		var c := Vector2i(col, row + i) if vertical else Vector2i(col + i, row)
+		a.region = Rect2(c.x * w, c.y * h, w, h)
+		out.append(a)
+	return out
 
 func _build_characters() -> void:
-	var pal := _person_pal(_c(107, 58, 30), _c(58, 106, 208), _c(47, 63, 111))
-	player_frames["down"] = [_person(PLAYER_DOWN, LEGS_DOWN_A, pal), _person(PLAYER_DOWN, LEGS_DOWN_B, pal)]
-	player_frames["up"] = [_person(PLAYER_UP, LEGS_DOWN_A, pal), _person(PLAYER_UP, LEGS_DOWN_B, pal)]
-	player_frames["right"] = [_person(PLAYER_SIDE, LEGS_SIDE_A, pal), _person(PLAYER_SIDE, LEGS_SIDE_B, pal)]
-	var old_pal := _person_pal(_c(230, 230, 230), _c(140, 90, 42), _c(106, 64, 32))
-	old_man_texture = _person(PLAYER_DOWN, LEGS_DOWN_A, old_pal)
-	var hairs := [_c(30, 24, 20), _c(230, 200, 90), _c(180, 70, 30), _c(120, 120, 120), _c(90, 50, 30)]
-	var shirts := [_c(200, 60, 60), _c(60, 160, 90), _c(220, 160, 40), _c(160, 80, 180), _c(40, 40, 40), _c(240, 240, 240)]
-	var pants := [_c(40, 40, 60), _c(90, 70, 50), _c(60, 60, 60)]
+	player_frames["down"] = _cells("ivan", 16, 24, 0, 5)
+	player_frames["up"] = _cells("ivan", 16, 24, 1, 5)
+	player_frames["right"] = _cells("ivan", 16, 24, 2, 5)
 	for i in 8:
-		var p := _person_pal(hairs[i % hairs.size()], shirts[(i * 2 + 1) % shirts.size()], pants[i % pants.size()])
-		npc_textures.append(_person(PLAYER_DOWN, LEGS_DOWN_A, p))
-	var slime_img := _sprite_image(SLIME, {"K": _c(20, 40, 20), "G": _c(80, 200, 90), "g": _c(40, 130, 60), "W": _c(255, 255, 255), "L": _c(170, 240, 170)})
-	enemy_frames["slime"] = [ImageTexture.create_from_image(slime_img), _shifted(slime_img, 1)]
-	var gob_img := _sprite_image(GOBLIN, {"K": _c(30, 16, 16), "O": _c(150, 170, 60), "R": _c(230, 40, 40), "T": _c(120, 70, 40)})
-	enemy_frames["goblin"] = [ImageTexture.create_from_image(gob_img), _shifted(gob_img, 1)]
-	var sk_img := _sprite_image(SKELETON, {"K": _c(30, 30, 40), "X": _c(230, 226, 210), "B": _c(140, 90, 40)})
-	enemy_frames["archer"] = [ImageTexture.create_from_image(sk_img), _shifted(sk_img, 1)]
-	boss_frames = [_boss_frame(0.0), _boss_frame(1.0)]
-
-func _boss_frame(squish: float) -> ImageTexture:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-	var rx := 14.0 + squish
-	var ry := 11.0 - squish
-	var cy := 20.0 + squish
-	for y in 32:
-		for x in 32:
-			var dx := (x + 0.5 - 16.0) / rx
-			var dy := (y + 0.5 - cy) / ry
-			var d := dx * dx + dy * dy
-			if d <= 1.0:
-				var c := _c(130, 56, 170)
-				if d > 0.82:
-					c = _c(30, 10, 40)
-				elif dy > 0.45:
-					c = _c(88, 34, 118)
-				elif Vector2(x - 10, y - (cy - 6)).length() < 3.0:
-					c = _c(190, 130, 220)
-				img.set_pixel(x, y, c)
-	var ey := int(cy) - 3
-	for e in [10, 20]:
-		for yy in range(ey - 2, ey + 2):
-			for xx in range(e - 2, e + 2):
-				img.set_pixel(xx, yy, _c(255, 255, 255))
-		img.set_pixel(e, ey, _c(220, 20, 20))
-		img.set_pixel(e - 1, ey, _c(220, 20, 20))
-		img.set_pixel(e - 3, ey - 4, _c(30, 10, 40))
-		img.set_pixel(e - 2, ey - 3, _c(30, 10, 40))
-		img.set_pixel(e + 1, ey - 3, _c(30, 10, 40))
-		img.set_pixel(e + 2, ey - 4, _c(30, 10, 40))
-	for xx in range(11, 21):
-		var my := int(cy) + 3 + (1 if xx % 2 == 0 else 0)
-		img.set_pixel(xx, my, _c(30, 10, 40))
-	var top := int(cy - ry) - 5
-	var gold := _c(240, 200, 40)
-	for xx in range(9, 23):
-		for yy in range(top + 3, top + 6):
-			img.set_pixel(xx, yy, gold)
-	for sx in [9, 15, 21]:
-		for k in 3:
-			img.set_pixel(sx + 1, top + k, gold)
-			if k > 0:
-				img.set_pixel(sx, top + k, gold)
-				img.set_pixel(sx + 2, top + k, gold)
-	img.set_pixel(16, top + 4, _c(220, 30, 60))
-	img.set_pixel(15, top + 4, _c(220, 30, 60))
-	return ImageTexture.create_from_image(img)
+		npc_textures.append(_cells("villagers", 16, 24, 0, 1, i)[0])
+	old_man_texture = _cells("villagers", 16, 24, 0, 1, 8)[0]
+	enemy_frames["slime"] = _cells("enemies", 16, 16, 0, 2)
+	enemy_frames["goblin"] = _cells("enemies", 16, 16, 1, 2)
+	enemy_frames["archer"] = _cells("enemies", 16, 16, 2, 2)
+	boss_frames = _cells("boss", 32, 32, 0, 2)
 
 # ---------------------------------------------------------------- items
 
