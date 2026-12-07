@@ -106,10 +106,12 @@ func _load_wav(bytes: PackedByteArray) -> AudioStreamWAV:
 			channels = bytes.decode_u16(body + 2)
 			rate = bytes.decode_u32(body + 4)
 			bits = bytes.decode_u16(body + 14)
+			if fmt == 0xFFFE and size >= 26:
+				fmt = bytes.decode_u16(body + 24)
 		elif id == "data":
 			data = bytes.slice(body, mini(body + size, bytes.size()))
 		pos = body + size + (size & 1)
-	if data.is_empty() or channels < 1 or channels > 2 or not (fmt == 1 or fmt == 3 or fmt == 0xFFFE):
+	if data.is_empty() or channels < 1 or channels > 2 or not (fmt == 1 or fmt == 3):
 		return null
 	var out := PackedByteArray()
 	var step := bits / 8
