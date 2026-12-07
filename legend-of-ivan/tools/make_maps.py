@@ -48,13 +48,27 @@ class Grid:
         img.save(path)
 
 
-def place_random(g, kind, n, x0, y0, x1, y1, rnd, on=WALKABLE):
+def reachable(g, start):
+    """Cells reachable on foot from start (markers count as walkable)."""
+    ok = WALKABLE | {"spawn", "npc", "oldman"}
+    seen = {start}
+    todo = [start]
+    while todo:
+        x, y = todo.pop()
+        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if n not in seen and g.get(*n) in ok:
+                seen.add(n)
+                todo.append(n)
+    return seen
+
+
+def place_random(g, kind, n, x0, y0, x1, y1, rnd, on=WALKABLE, reach=None):
     placed = 0
     for _ in range(n * 50):
         if placed >= n:
             break
         x, y = rnd.randint(x0, x1), rnd.randint(y0, y1)
-        if g.get(x, y) in on:
+        if g.get(x, y) in on and (reach is None or (x, y) in reach):
             g.set(x, y, kind)
             placed += 1
 
@@ -165,14 +179,15 @@ def overworld():
             g.set(x, y, "path")
         g.set(x, y, "npc")
     # enemies & pickups
-    place_random(g, "slime", 10, 141, 14, 186, 56, rnd)
-    place_random(g, "slime", 6, park[0], park[1], park[2], park[3], rnd)
-    place_random(g, "slime", 6, 20, 110, 125, 140, rnd)
-    place_random(g, "goblin", 6, 140, 75, 195, 98, rnd)
-    place_random(g, "goblin", 5, 140, 112, 195, 145, rnd)
-    place_random(g, "archer", 4, 150, 60, 195, 100, rnd)
-    place_random(g, "coin", 25, 6, 6, 194, 144, rnd)
-    place_random(g, "heart", 6, 6, 6, 194, 144, rnd)
+    reach = reachable(g, (48, 72))
+    place_random(g, "slime", 10, 141, 14, 186, 56, rnd, reach=reach)
+    place_random(g, "slime", 6, park[0], park[1], park[2], park[3], rnd, reach=reach)
+    place_random(g, "slime", 6, 20, 110, 125, 140, rnd, reach=reach)
+    place_random(g, "goblin", 6, 140, 75, 195, 98, rnd, reach=reach)
+    place_random(g, "goblin", 5, 140, 112, 195, 145, rnd, reach=reach)
+    place_random(g, "archer", 4, 150, 60, 195, 100, rnd, reach=reach)
+    place_random(g, "coin", 25, 6, 6, 194, 144, rnd, reach=reach)
+    place_random(g, "heart", 6, 6, 6, 194, 144, rnd, reach=reach)
     g.save(os.path.join(MAPS, "overworld.png"))
 
 
