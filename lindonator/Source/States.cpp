@@ -42,6 +42,12 @@ const StateInfo infos[numStates] = {
         u8"Тяжесть. Всё медленнее и глуше, музыка где-то рядом, но не здесь.",
         u8"Под водой. Звук далёкий, сжатый, время вязкое.",
         u8"Отключка. Остался только тёплый гул и тянущиеся хвосты." } },
+    { "ORIGIN", u8"авторский", 0xffc8ff3c, 432.0f,
+      { u8"Сдвиг. Звук чуть отъехал назад, края начали мерцать.",
+        u8"Обратная гравитация. Куски трека разворачиваются и летят назад.",
+        u8"Спираль. Звук бесконечно сползает вниз и не может упасть.",
+        u8"Петля. Время перемоталось, эхо отвечает раньше, чем ты сказал.",
+        u8"Исток. Трек разобран и собран заново задом наперёд вокруг тебя." } },
 };
 } // namespace
 
@@ -240,6 +246,38 @@ EngineParams makeParams (int stateIndex, float dose01, float tuningHz)
             e[PanRate] = 0.05f;
             e[Breathe] = A (0.35f);
             e[BreatheRate] = 0.07f;
+            e[GainDb] = A (-1.5f);
+            break;
+
+        case State::Origin:
+            // reverse-chop gravity + barber-pole frequency-shift spiral
+            e[Pitch] = A (-2.0f, 1.5f);
+            e[Drunk] = A (0.2f, 1.5f);
+            e[Flutter] = A (0.15f);
+            e[LpHz] = F (20000.0f, 9000.0f);
+            e[HpHz] = F (20.0f, 60.0f);
+            e[LowShelfDb] = A (3.0f);
+            e[HighShelfDb] = A (-2.0f);
+            e[Drive] = A (0.15f, 1.3f);
+            e[Comp] = A (0.45f);
+            e[ShiftHz] = L (-1.5f, -4.0f);
+            e[ShiftMix] = A (0.45f, 1.2f);
+            e[EchoMix] = A (0.35f);
+            e[EchoFb] = L (0.35f, 0.6f);
+            e[EchoBeats] = 0.75f;
+            e[EchoToneHz] = F (7000.0f, 2800.0f);
+            e[ReverbMix] = A (0.5f, 0.9f);
+            e[ReverbSize] = L (1.0f, 1.5f);
+            e[ReverbDecay] = L (2.0f, 7.0f);
+            e[ReverbDamp] = L (0.3f, 0.5f);
+            e[Stutter] = A (0.35f, 1.3f);
+            e[StutGrid] = 4.0f;
+            e[StutRepeats] = 2.0f;
+            e[StutReverse] = 0.75f;
+            e[Width] = L (1.0f, 1.7f);
+            e[PanDepth] = A (0.3f);
+            e[PanRate] = 0.11f;
+            e[Pump] = A (0.25f, 2.0f);
             e[GainDb] = A (-1.5f);
             break;
 

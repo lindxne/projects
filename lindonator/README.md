@@ -1,4 +1,4 @@
-# Lindonator (trial v0.2)
+# Lindonator (trial v0.3)
 
 VST3 effect for FL Studio (and any VST3 host) that changes how a track *feels* to listen to.
 Pick a **Lindoned** state, turn **DOSE** — the effect escalates through 5 stages.
@@ -15,13 +15,18 @@ Before a state is picked the plugin is a clean grey glass panel and audio passes
 | Lindoned L\*D | psychedelic marble | frequency shift, phaser, morphing echoes | 432 Hz |
 | Lindoned M\*\*\*Y | pastel tablets | bright, kick-pumping, chorus shimmer, huge width | 444 Hz |
 | Lindoned X\*\*\*X | pharmacy box on wood | cotton-wool low-pass, heavy compression, far away | 432 Hz |
+| Lindoned ORIGIN | black holographic chrome | authored: reverse-chop gravity, downward frequency-shift spiral, dark echo, huge space | 432 Hz |
 
 ## Controls
-- **STATE** — Clean + 6 states on the left.
+- **STATE** — Clean + 7 states on the left.
+- **PRESETS** — browser in the header (arrows / click for the list): named presets such as Lindoned Signature, Rewind Ritual, Houston Screw, Chopped Not Slopped, Glitch Prayer, Tape Slowed. A `*` means the preset was edited.
+- **CHOP** — tempo-synced slice repeats on top of any state (or Clean): grid 1/4–1/32, AMOUNT (probability), REPEAT (plays per slice), REVERSE (chance a slice plays backwards).
+- **SLOW** — SPEED 0–50 % lowers pitch like a slowed-down tape (top end follows), WARP adds wow/drift. Real-time effects can't lengthen the track; lower the project tempo for true slowed timing.
+- In Clean, every active module pours its own colour into the glass (SLOW violet, WARP teal, CHOP lime), rendered live.
 - **DOSE** 0–100 % — 0 is bit-transparent; 1–5 buttons jump to each stage. Description of the stage is shown below.
 - **REFERENCE PITCH** — AUTO (state default, fades in with dose), 432 / 440 / 442 / 444 Hz.
 - **MIX**, **OUTPUT**. Built-in loudness matching keeps stages at similar level.
-- 31 host programs (Clean + 6 states × 5 stages) for preset browsing in FL Studio.
+- Host programs: Clean, the named presets, then every state × 5 stages.
 
 ## Install (Windows / FL Studio)
 1. Download `Lindonator-windows` from the GitHub Actions run, unzip.

@@ -13,6 +13,7 @@ enum class State
     Trip,
     Molly,
     Pills,
+    Origin, // authored signature state
     Count
 };
 

@@ -12,6 +12,12 @@ LindonatorProcessor::LindonatorProcessor()
     tuningParam = apvts.getRawParameterValue ("tuning");
     mixParam = apvts.getRawParameterValue ("mix");
     outputParam = apvts.getRawParameterValue ("output");
+    chopParam = apvts.getRawParameterValue ("chop");
+    chopRateParam = apvts.getRawParameterValue ("chopRate");
+    chopRepeatParam = apvts.getRawParameterValue ("chopRepeat");
+    chopReverseParam = apvts.getRawParameterValue ("chopReverse");
+    slowParam = apvts.getRawParameterValue ("slow");
+    warpParam = apvts.getRawParameterValue ("warp");
 }
 
 const juce::StringArray& LindonatorProcessor::tuningChoices()
@@ -44,6 +50,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout LindonatorProcessor::createL
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "output", 1 }, "Output",
                                                                    juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
                                                                    juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "chop", 1 }, "Chop",
+                                                                   juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f,
+                                                                   juce::AudioParameterFloatAttributes().withLabel ("%")));
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "chopRate", 1 }, "Chop Rate", lnd::chopRateChoices(), 1));
+    params.push_back (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "chopRepeat", 1 }, "Chop Repeat", 1, 8, 2));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "chopReverse", 1 }, "Chop Reverse",
+                                                                   juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f,
+                                                                   juce::AudioParameterFloatAttributes().withLabel ("%")));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "slow", 1 }, "Slow",
+                                                                   juce::NormalisableRange<float> (0.0f, 50.0f, 0.1f), 0.0f,
+                                                                   juce::AudioParameterFloatAttributes().withLabel ("%")));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "warp", 1 }, "Warp",
+                                                                   juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f,
+                                                                   juce::AudioParameterFloatAttributes().withLabel ("%")));
     return { params.begin(), params.end() };
 }
 
@@ -68,6 +88,65 @@ bool LindonatorProcessor::isBusesLayoutSupported (const BusesLayout& layouts) co
 int LindonatorProcessor::getStateIndex() const { return (int) stateParam->load() - 1; }
 float LindonatorProcessor::getDose01() const { return doseParam->load() * 0.01f; }
 float LindonatorProcessor::getTuningHz() const { return tuningHzForIndex ((int) tuningParam->load()); }
+
+lnd::EngineParams LindonatorProcessor::makeTarget() const
+{
+    auto e = lnd::makeParams (getStateIndex(), getDose01(), getTuningHz());
+    const float chop = chopParam->load() * 0.01f;
+    if (chop > 0.0f)
+    {
+        e[lnd::Stutter] = juce::jmax (e[lnd::Stutter], chop);
+        e[lnd::StutGrid] = lnd::chopGridForIndex ((int) chopRateParam->load());
+        e[lnd::StutRepeats] = std::round (chopRepeatParam->load());
+        e[lnd::StutReverse] = chopReverseParam->load() * 0.01f;
+    }
+    // SLOW: tape played slower = everything lower, top end follows the speed
+    const float slow = slowParam->load() * 0.01f;
+    if (slow > 0.0f)
+    {
+        e[lnd::Pitch] += 12.0f * std::log2 (1.0f - slow);
+        e[lnd::LpHz] = juce::jmin (e[lnd::LpHz], 20000.0f * (1.0f - slow));
+    }
+    const float warp = warpParam->load() * 0.01f;
+    if (warp > 0.0f)
+    {
+        e[lnd::Wow] = juce::jmax (e[lnd::Wow], 0.6f * warp);
+        e[lnd::Drunk] = juce::jmax (e[lnd::Drunk], 0.4f * warp);
+        e[lnd::Flutter] = juce::jmax (e[lnd::Flutter], 0.15f * warp);
+    }
+    return e;
+}
+
+bool LindonatorProcessor::matchesPreset (const lnd::Preset& p) const
+{
+    const auto near = [] (float a, float b) { return std::abs (a - b) < 0.5f; };
+    if ((int) stateParam->load() != p.stateChoice || ! near (chopParam->load(), p.chop) || ! near (slowParam->load(), p.slow)
+        || ! near (warpParam->load(), p.warp))
+        return false;
+    if (p.dose >= 0.0f && ! near (doseParam->load(), p.dose))
+        return false;
+    if (p.mix >= 0.0f && ! near (mixParam->load(), p.mix))
+        return false;
+    if (p.tuning >= 0 && (int) tuningParam->load() != p.tuning)
+        return false;
+    return p.chop <= 0.0f
+           || ((int) chopRateParam->load() == p.chopRate && (int) std::round (chopRepeatParam->load()) == p.chopRepeat
+               && near (chopReverseParam->load(), p.chopReverse));
+}
+
+juce::String LindonatorProcessor::getPresetLabel() const
+{
+    const auto p = lnd::programPreset (currentProgram);
+    if (matchesPreset (p))
+        return p.name;
+    if (lnd::isFactoryProgram (currentProgram))
+        return p.name + " *";
+    const int s = getStateIndex();
+    auto name = s < 0 ? lnd::stateDisplayName (s) : lnd::stateDisplayName (s) + " " + juce::String (lnd::stageForDose (getDose01()));
+    if (slowParam->load() > 0.0f || warpParam->load() > 0.0f)
+        name += " + Slow";
+    return chopParam->load() > 0.0f ? name + " + Chop" : name;
+}
 
 void LindonatorProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
@@ -99,7 +178,7 @@ void LindonatorProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     if (numCh > 1)
         dryBuffer.copyFrom (1, 0, right, n);
 
-    const auto target = lnd::makeParams (getStateIndex(), getDose01(), getTuningHz());
+    const auto target = makeTarget();
     engine.process (left, right, n, target, bpm, ppq);
 
     mixSmoothed.setTargetValue (mixParam->load() * 0.01f);
@@ -131,28 +210,35 @@ void LindonatorProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
 
 void LindonatorProcessor::setCurrentProgram (int index)
 {
-    index = juce::jlimit (0, getNumPrograms() - 1, index);
-    currentProgram = index;
-    const int choice = index == 0 ? 0 : (index - 1) / lnd::numStages + 1;
-    const int stage = index == 0 ? 0 : (index - 1) % lnd::numStages + 1;
-    if (auto* p = apvts.getParameter ("state"))
-        p->setValueNotifyingHost (p->convertTo0to1 ((float) choice));
-    if (stage > 0)
-        if (auto* p = apvts.getParameter ("dose"))
-        p->setValueNotifyingHost (p->convertTo0to1 ((float) stage * 100.0f / (float) lnd::numStages));
+    currentProgram = juce::jlimit (0, getNumPrograms() - 1, index);
+    const auto p = lnd::programPreset (currentProgram);
+    const auto set = [this] (const char* id, float plain)
+    {
+        if (auto* prm = apvts.getParameter (id))
+            prm->setValueNotifyingHost (prm->convertTo0to1 (plain));
+    };
+    set ("state", (float) p.stateChoice);
+    if (p.dose >= 0.0f)
+        set ("dose", p.dose);
+    if (p.tuning >= 0)
+        set ("tuning", (float) p.tuning);
+    if (p.mix >= 0.0f)
+        set ("mix", p.mix);
+    set ("chop", p.chop);
+    set ("chopRate", (float) p.chopRate);
+    set ("chopRepeat", (float) p.chopRepeat);
+    set ("chopReverse", p.chopReverse);
+    set ("slow", p.slow);
+    set ("warp", p.warp);
 }
 
-const juce::String LindonatorProcessor::getProgramName (int index)
-{
-    if (index <= 0)
-        return lnd::stateDisplayName (lnd::noState);
-    return lnd::stateDisplayName ((index - 1) / lnd::numStages) + " " + juce::String ((index - 1) % lnd::numStages + 1);
-}
+const juce::String LindonatorProcessor::getProgramName (int index) { return lnd::programPreset (index).name; }
 
 void LindonatorProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("schema", 2, nullptr);
+    state.setProperty ("program", currentProgram, nullptr);
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -171,6 +257,7 @@ void LindonatorProcessor::setStateInformation (const void* data, int sizeInBytes
                 if (param.isValid())
                     param.setProperty ("value", remap[juce::jlimit (0, 7, (int) param.getProperty ("value"))], nullptr);
             }
+            currentProgram = juce::jlimit (0, getNumPrograms() - 1, (int) tree.getProperty ("program", 0));
             apvts.replaceState (tree);
         }
 }

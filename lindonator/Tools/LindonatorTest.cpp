@@ -141,6 +141,78 @@ int main()
     }
     }
 
+    // CHOP: works on Clean, reversed slices, stays finite and in range
+    {
+        LindonatorProcessor p;
+        p.prepareToPlay (48000.0, 512);
+        setParam (p, "state", 0.0f);
+        setParam (p, "chop", 60.0f);
+        setParam (p, "chopRate", 2.0f);
+        setParam (p, "chopRepeat", 4.0f);
+        setParam (p, "chopReverse", 100.0f);
+        CHECK (p.makeTarget()[lnd::StutGrid] == 4.0f && p.makeTarget()[lnd::StutRepeats] == 4.0f, "chop overlay");
+        juce::AudioBuffer<float> buf (2, 512);
+        juce::MidiBuffer midi;
+        float diff = 0.0f, peak = 0.0f;
+        bool finite = true;
+        for (int b = 0; b < 400; ++b)
+        {
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < 512; ++i)
+                    buf.setSample (c, i, 0.4f * std::sin ((float) (b * 512 + i) * 0.0021f * (1.0f + (float) ((b / 12) % 5))));
+            juce::AudioBuffer<float> ref (buf);
+            p.processBlock (buf, midi);
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < 512; ++i)
+                {
+                    const float y = buf.getSample (c, i);
+                    finite = finite && std::isfinite (y);
+                    peak = juce::jmax (peak, std::abs (y));
+                    diff = juce::jmax (diff, std::abs (y - ref.getSample (c, i)));
+                }
+        }
+        std::printf ("clean+chop max diff %.3f peak %.3f\n", diff, peak);
+        CHECK (finite && peak <= 1.0f, "chop output range");
+        CHECK (diff > 0.05f, "chop had no effect");
+
+        // chop 0 keeps the state's own stutter settings
+        setParam (p, "state", 2.0f);
+        setParam (p, "dose", 100.0f);
+        setParam (p, "chop", 0.0f);
+        const auto e = p.makeTarget(), ref = lnd::makeParams (1, 1.0f, 0.0f);
+        CHECK (e.v == ref.v, "chop 0 must not change state params");
+
+        setParam (p, "slow", 20.0f);
+        setParam (p, "warp", 50.0f);
+        const auto sl = p.makeTarget();
+        CHECK (std::abs (sl[lnd::Pitch] - (ref[lnd::Pitch] + 12.0f * std::log2 (0.8f))) < 1e-3f, "slow pitch");
+        CHECK (sl[lnd::Wow] >= 0.3f - 1e-4f && sl[lnd::LpHz] <= 16000.0f, "slow tape tone / warp");
+    }
+
+    // programs: Clean, factory presets, then states x stages
+    {
+        LindonatorProcessor p;
+        CHECK (p.getNumPrograms() == 1 + lnd::numFactoryPresets() + lnd::numStates * lnd::numStages, "program count");
+        for (int k = 0; k < p.getNumPrograms(); ++k)
+        {
+            const auto pr = lnd::programPreset (k);
+            p.setCurrentProgram (k);
+            CHECK (p.getPresetLabel() == pr.name, "program label " + juce::String (k) + " " + p.getPresetLabel());
+            CHECK ((int) p.apvts.getRawParameterValue ("state")->load() == pr.stateChoice, "program state " + pr.name);
+            CHECK (std::abs (p.apvts.getRawParameterValue ("chop")->load() - pr.chop) < 0.5f, "program chop " + pr.name);
+            if (pr.dose >= 0.0f)
+                CHECK (std::abs (p.getDose01() * 100.0f - pr.dose) < 0.5f, "program dose " + pr.name);
+        }
+        p.setCurrentProgram (lnd::programForFactoryPreset (0));
+        setParam (p, "dose", 33.0f);
+        CHECK (p.getPresetLabel().endsWith (" *"), "modified preset label");
+        juce::MemoryBlock mb;
+        p.getStateInformation (mb);
+        LindonatorProcessor q;
+        q.setStateInformation (mb.getData(), (int) mb.getSize());
+        CHECK (q.getCurrentProgram() == lnd::programForFactoryPreset (0), "program saved with state");
+    }
+
     std::printf (failures == 0 ? "ALL TESTS PASSED\n" : "%d FAILURES\n", failures);
     return failures == 0 ? 0 : 1;
 }

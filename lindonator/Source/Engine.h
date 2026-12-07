@@ -75,7 +75,7 @@ private:
     dsp::DelayLine stutLine[2];
     long long lastGrid = -1;
     int stutFilled = 0, sliceLen = 0, repeatPos = 0, repeatsLeft = 0, sliceStartDelay = 0;
-    bool repeating = false;
+    bool repeating = false, reversed = false;
     float stutEnv = 0.0f;
     juce::Random rng { 7 };
 

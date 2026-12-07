@@ -117,10 +117,12 @@ void drawText (juce::Graphics& g, const juce::String& t, Rectangle<float> r, juc
     g.drawText (t, r, j, false);
 }
 
-bool animated (int s) { return s == (int) State::Green || s == (int) State::Lean || s == (int) State::Trip; }
+bool animated (int s) { return s == (int) State::Green || s == (int) State::Lean || s == (int) State::Trip || s == (int) State::Origin; }
 
 constexpr juce::uint32 lsdPalette[] = { 0xffff4fa3, 0xffe0369a, 0xff2fbf4a, 0xff9be22d, 0xffffd43b, 0xffff8a2b };
 constexpr juce::uint32 mollyPills[] = { 0xff9fd6c9, 0xfff4a9c0, 0xfff5e08a, 0xffa9c8f0, 0xfff7b38a };
+
+Colour holo (float t) { return cyclic ({ 0xff3cffd8, 0xff7a5cff, 0xffff5ccf, 0xffc8ff3c, 0xff3cc8ff }, t); }
 } // namespace
 
 Fonts& Fonts::get()
@@ -236,6 +238,20 @@ const Theme& themeFor (int state)
         pills.labelBelow = true;
         pills.ink = c (0xfff1e6da);
         pills.knobInk = c (0xffd81b8c);
+
+        auto& origin = t[1 + (int) State::Origin];
+        origin.side = { c (0xb30c0d10), c (0x33ffffff), c (0xffeef1f4), c (0xff8b9099), c (0xffc8ff3c), c (0xff0a0b0d), 1.0f, true };
+        origin.centre = origin.side;
+        origin.centre.visible = false;
+        origin.radius = 14.0f;
+        origin.title = f.archivo;
+        origin.label = f.manropeBold;
+        origin.titleFill = c (0xffe9edf2);
+        origin.titleShadow = c (0x99000000);
+        origin.titleHeight = 100.0f;
+        origin.titleScaleX = 1.08f;
+        origin.ink = c (0xffeef1f4);
+        origin.knobInk = c (0xffeef1f4);
         return t;
     }();
     return themes[(size_t) juce::jlimit (0, numStates, state + 1)];
@@ -272,6 +288,17 @@ juce::Image Backdrop::render (int state, int w, int h, float t, int seed)
                 col = Colour (0xff020302).interpolatedWith (Colour (0xff2a4010), juce::jmin (1.0f, sm * 1.6f))
                           .interpolatedWith (Colour (0xffb3c83f), std::pow (sm, 2.6f));
             }
+            else if (state == (int) State::Origin)
+            {
+                const float q = fbm (u * 3.0f + t * 0.05f, v * 2.0f - t * 0.03f, s);
+                const float band = 0.5f + 0.5f * std::sin ((u * 1.4f - v * 0.9f + q * 1.6f + t * 0.04f) * 9.0f);
+                const float sheen = std::pow (smooth (0.55f, 1.0f, band), 3.0f) * (0.35f + 0.65f * smooth (0.3f, 0.8f, q));
+                if (seed == 1)
+                    col = Colour (0xff8d939c).interpolatedWith (Colour (0xfff4f6f9), smooth (0.2f, 0.9f, band))
+                              .interpolatedWith (holo (q * 1.5f + u + t * 0.02f), 0.25f * sheen);
+                else
+                    col = Colour (0xff050507).interpolatedWith (Colour (0xff1a1c22), q * 0.6f).interpolatedWith (holo (q * 1.5f + u * 0.6f + t * 0.01f), sheen * 0.8f);
+            }
             else
             {
                 const bool trip = state == (int) State::Trip;
@@ -299,7 +326,7 @@ void Backdrop::update (int state, float time)
         return;
     if (state != forState || animated (state))
         img = render (state, 260, 165, time);
-    titleTex = state == (int) State::Trip ? render (state, 240, 90, time * 0.5f, 1) : juce::Image();
+    titleTex = state == (int) State::Trip || state == (int) State::Origin ? render (state, 240, 90, time * 0.5f, 1) : juce::Image();
     forState = state;
     lastTime = time;
 }
@@ -425,6 +452,20 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int 
                 g.drawEllipse (body.reduced (6.0f), 2.0f);
                 break;
             }
+            case (int) State::Origin:
+            {
+                g.setGradientFill (juce::ColourGradient (Colour (0xff2c2f36), c.x - br * 0.4f, c.y - br * 0.5f, Colour (0xff040405), c.x + br, c.y + br, true));
+                g.fillEllipse (body);
+                for (int k = 0; k < 48; ++k)
+                {
+                    const float a = (float) k / 48.0f * juce::MathConstants<float>::twoPi;
+                    g.setColour (holo ((float) k / 48.0f + time * 0.05f).withAlpha (0.25f + 0.6f * pos));
+                    g.drawLine ({ c.getPointOnCircumference (br - 12.0f, a), c.getPointOnCircumference (br - 4.0f, a) }, 2.0f);
+                }
+                g.setColour (Colour (0xffd9dde6));
+                g.drawEllipse (body, 2.0f);
+                break;
+            }
             case (int) State::Pills:
             {
                 g.setColour (Colour (0x22000000));
@@ -456,7 +497,7 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int 
 MainView::MainView (LindonatorProcessor& p) : proc (p)
 {
     setLookAndFeel (&lnf);
-    for (auto* s : { &dose, &mix, &output })
+    for (auto* s : { &dose, &mix, &output, &chopAmount, &chopRepeat, &chopReverse, &slowSpeed, &slowWarp })
     {
         s->setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         s->setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -468,11 +509,18 @@ MainView::MainView (LindonatorProcessor& p) : proc (p)
     doseAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "dose", dose);
     mixAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "mix", mix);
     outAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "output", output);
+    chopAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "chop", chopAmount);
+    chopRepeatAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "chopRepeat", chopRepeat);
+    chopReverseAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "chopReverse", chopReverse);
+    slowAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "slow", slowSpeed);
+    warpAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "warp", slowWarp);
 
     stateAtt = std::make_unique<juce::ParameterAttachment> (*proc.apvts.getParameter ("state"), [this] (float v) { stateIndex = (int) v - 1; repaint(); });
     tuningAtt = std::make_unique<juce::ParameterAttachment> (*proc.apvts.getParameter ("tuning"), [this] (float v) { tuningIndex = (int) v; repaint(); });
     stateAtt->sendInitialUpdate();
+    chopRateAtt = std::make_unique<juce::ParameterAttachment> (*proc.apvts.getParameter ("chopRate"), [this] (float v) { chopRateIndex = (int) v; repaint(); });
     tuningAtt->sendInitialUpdate();
+    chopRateAtt->sendInitialUpdate();
     dose.onValueChange = [this] { repaint(); };
 
     // state thumbnails
@@ -572,11 +620,24 @@ Rectangle<float> MainView::stageButton (int i) const
 
 Rectangle<float> MainView::tuningSegment (int i) const { return { 786.0f + (float) i * 45.0f, 112.0f, 41.0f, 34.0f }; }
 
+Rectangle<float> MainView::chopSegment (int i) const { return { 316.0f + (float) i * 56.0f, 650.0f, 50.0f, 30.0f }; }
+
+Rectangle<float> MainView::presetButton (int i) const
+{
+    const Rectangle<float> pill (380, 20, 280, 32);
+    return i == 0 ? pill.withWidth (32.0f) : (i == 2 ? pill.withTrimmedLeft (248.0f) : pill.reduced (32.0f, 0.0f));
+}
+
 void MainView::resized()
 {
     dose.setBounds (408, 248, 224, 224);
     mix.setBounds (796, 190, 92, 92);
     output.setBounds (904, 190, 92, 92);
+    chopAmount.setBounds (548, 638, 60, 60);
+    chopRepeat.setBounds (614, 638, 60, 60);
+    chopReverse.setBounds (680, 638, 60, 60);
+    slowSpeed.setBounds (874, 652, 56, 56);
+    slowWarp.setBounds (944, 652, 56, 56);
 }
 
 void MainView::paintBackground (juce::Graphics& g)
@@ -612,14 +673,40 @@ void MainView::paintBackground (juce::Graphics& g)
                 g.setGradientFill (juce::ColourGradient (Colour (0x1affffff), x, y, Colour (0x00ffffff), x + rr, y, true));
                 g.fillEllipse (x - rr, y - rr, rr * 2.0f, rr * 2.0f);
             }
+            // each active module pours its own colour into the glass, live
+            const std::pair<float, juce::uint32> inks[] = {
+                { proc.apvts.getRawParameterValue ("slow")->load() / 50.0f, 0xffa070ff },
+                { proc.apvts.getRawParameterValue ("warp")->load() / 100.0f, 0xff3cffd8 },
+                { proc.apvts.getRawParameterValue ("chop")->load() / 100.0f, 0xffc8ff3c },
+            };
+            for (int m = 0; m < 3; ++m)
+            {
+                const float a = juce::jlimit (0.0f, 1.0f, inks[m].first);
+                if (a <= 0.001f)
+                    continue;
+                for (int k = 0; k < 3; ++k)
+                {
+                    const float ph = (float) m * 2.1f + (float) k * 3.7f, sp = (0.1f + 0.25f * a) * (1.0f + 0.3f * (float) k);
+                    const float x = 520.0f + 400.0f * std::sin (time * sp + ph), y = 380.0f + 280.0f * std::cos (time * sp * 0.8f + ph * 1.3f);
+                    const float rr = 180.0f + 170.0f * a + 50.0f * std::sin (time * 0.5f + ph);
+                    g.setGradientFill (juce::ColourGradient (Colour (inks[m].second).withAlpha (0.16f + 0.4f * a), x, y,
+                                                             Colour (inks[m].second).withAlpha (0.0f), x + rr, y, true));
+                    g.fillEllipse (x - rr, y - rr * 0.8f, rr * 2.0f, rr * 1.6f);
+                }
+            }
             break;
         }
         default:
             g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
             g.drawImage (backdrop.image(), bounds);
+            if (stateIndex == (int) State::Origin)
+            {
+                g.setGradientFill (juce::ColourGradient (Colour (0x00000000), 520, 300, Colour (0xb0000000), 1040, (float) baseHeight, true));
+                g.fillAll();
+            }
             if (stateIndex == (int) State::Green)
             {
-                g.setGradientFill (juce::ColourGradient (Colour (0x00000000), 560, 300, Colour (0xcc000000), 1040, 660, true));
+                g.setGradientFill (juce::ColourGradient (Colour (0x00000000), 560, 300, Colour (0xcc000000), 1040, (float) baseHeight, true));
                 g.fillAll();
             }
             break;
@@ -635,7 +722,7 @@ void MainView::paintBackground (juce::Graphics& g)
 void MainView::paintPanels (juce::Graphics& g)
 {
     const auto& th = themeFor (stateIndex);
-    const Rectangle<float> left (18, 76, 252, 566), centre (286, 76, 468, 566), right (770, 76, 252, 566);
+    const Rectangle<float> left (18, 76, 252, 666), centre (286, 76, 468, 666), right (770, 76, 252, 666);
     for (auto [r, sf] : { std::pair { left, &th.side }, { centre, &th.centre }, { right, &th.side } })
     {
         if (! sf->visible)
@@ -733,7 +820,32 @@ void MainView::paintHeader (juce::Graphics& g)
     const auto& th = themeFor (stateIndex);
     const auto& f = Fonts::get();
     drawText (g, "LINDONATOR", { 28, 22, 300, 36 }, f.manropeBold, 20.0f, th.ink, juce::Justification::centredLeft, 0.22f);
-    drawText (g, "v0.2 trial", { 230, 22, 120, 36 }, f.manrope, 12.0f, th.ink.withAlpha (0.6f));
+    drawText (g, "v0.3 trial", { 230, 22, 120, 36 }, f.manrope, 12.0f, th.ink.withAlpha (0.6f));
+
+    const auto& sf = th.side;
+    const auto pill = presetButton (0).getUnion (presetButton (2));
+    g.setColour (sf.fill.isTransparent() ? juce::Colours::black.withAlpha (0.3f) : sf.fill);
+    g.fillRoundedRectangle (pill, juce::jmin (th.radius, 16.0f));
+    g.setColour (sf.lineWidth > 0.0f ? sf.line : sf.text.withAlpha (0.15f));
+    g.drawRoundedRectangle (pill.reduced (0.5f), juce::jmin (th.radius, 16.0f), 1.0f);
+    for (int i = 0; i < 3; ++i)
+        if (i == hoverPreset)
+        {
+            g.setColour (sf.text.withAlpha (0.1f));
+            g.fillRoundedRectangle (presetButton (i).reduced (3.0f), juce::jmin (th.radius, 13.0f));
+        }
+    for (int i : { 0, 2 })
+    {
+        const auto c = presetButton (i).getCentre();
+        const float dx = i == 0 ? 2.5f : -2.5f;
+        juce::Path chevron;
+        chevron.startNewSubPath (c.x + dx, c.y - 5.0f);
+        chevron.lineTo (c.x - dx, c.y);
+        chevron.lineTo (c.x + dx, c.y + 5.0f);
+        g.setColour (sf.text);
+        g.strokePath (chevron, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    drawText (g, proc.getPresetLabel(), presetButton (1).reduced (6.0f, 0.0f), f.manropeBold, 13.0f, sf.text, juce::Justification::centred);
 
     const Rectangle<float> m (856, 36, 120, 6);
     g.setColour (th.ink.withAlpha (0.18f));
@@ -804,7 +916,7 @@ void MainView::paintCentre (juce::Graphics& g)
     w.stroke = th.titleStroke;
     w.strokeW = th.titleStroke_;
     w.shadow = th.titleShadow;
-    w.texture = stateIndex == (int) State::Trip ? &backdrop.titleTexture() : nullptr;
+    w.texture = stateIndex == (int) State::Trip || stateIndex == (int) State::Origin ? &backdrop.titleTexture() : nullptr;
     w.kerning = stateIndex < 0 ? 0.08f : 0.0f;
     drawWord (g, name, titleArea, w);
 
@@ -854,7 +966,44 @@ void MainView::paintCentre (juce::Graphics& g)
     const auto& ds = sf.visible ? sf : th.side;
     g.setColour (ds.text.withAlpha (0.9f));
     g.setFont (Fonts::make (f.manrope, 14.5f));
-    g.drawFittedText (stageDescription (stateIndex, d), desc.toNearestInt(), juce::Justification::centred, 3, 1.0f);
+    const bool modulesOn = proc.apvts.getRawParameterValue ("chop")->load() > 0.0f || proc.apvts.getRawParameterValue ("slow")->load() > 0.0f
+                           || proc.apvts.getRawParameterValue ("warp")->load() > 0.0f;
+    const auto text = stateIndex == noState && modulesOn ? juce::String::fromUTF8 (u8"Чистый звук + модули SLOW / CHOP. Каждый добавляет в стекло свой цвет.")
+                                                         : stageDescription (stateIndex, d);
+    g.drawFittedText (text, desc.toNearestInt(), juce::Justification::centred, 3, 1.0f);
+
+    // CHOP card (side surface so it reads on every theme)
+    const auto& cs = th.side;
+    const Rectangle<float> card (300, 612, 440, 118);
+    g.setColour (cs.fill.isTransparent() ? juce::Colours::black.withAlpha (0.25f) : cs.fill);
+    g.fillRoundedRectangle (card, juce::jmin (th.radius, 12.0f));
+    if (sf.visible)
+    {
+        g.setColour (cs.text.withAlpha (0.14f));
+        g.drawRoundedRectangle (card.reduced (0.5f), juce::jmin (th.radius, 12.0f), 1.0f);
+    }
+    const bool chopOn = chopAmount.getValue() > 0.0;
+    drawText (g, "CHOP", { 316, 622, 80, 16 }, f.manropeBold, 11.0f, cs.text, juce::Justification::centredLeft, 0.2f);
+    drawText (g, chopOn ? juce::String::fromUTF8 (u8"нарезка включена") : juce::String::fromUTF8 (u8"выкл. — крути AMOUNT"), { 370, 622, 166, 16 },
+              f.manrope, 10.5f, chopOn ? cs.accent.withAlpha (0.95f) : cs.dim, juce::Justification::centredLeft);
+    const float rad = juce::jmin (th.radius, 9.0f);
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto r = chopSegment (i);
+        const bool on = i == chopRateIndex;
+        g.setColour (on ? cs.accent : cs.text.withAlpha (i == hoverChop ? 0.14f : 0.07f));
+        g.fillRoundedRectangle (r, rad);
+        drawText (g, chopRateChoices()[i], r, f.manropeBold, 12.0f, on ? cs.onAccent : cs.text, juce::Justification::centred);
+    }
+    drawText (g, juce::String::fromUTF8 (u8"сетка по темпу проекта"), { 316, 690, 220, 16 }, f.manrope, 10.5f, cs.dim, juce::Justification::centredLeft);
+    const std::pair<const char*, juce::Slider*> knobs[] = { { "AMOUNT", &chopAmount }, { "REPEAT", &chopRepeat }, { "REVERSE", &chopReverse } };
+    for (auto [label, s] : knobs)
+    {
+        const auto b = s->getBounds().toFloat();
+        drawText (g, label, { b.getX() - 6.0f, 620.0f, b.getWidth() + 12.0f, 16.0f }, f.manropeBold, 9.5f, cs.dim, juce::Justification::centred, 0.1f);
+        const auto v = s == &chopRepeat ? "x" + juce::String (juce::roundToInt (s->getValue())) : juce::String (juce::roundToInt (s->getValue())) + "%";
+        drawText (g, v, { b.getX() - 6.0f, 700.0f, b.getWidth() + 12.0f, 16.0f }, f.manropeBold, 11.5f, cs.text, juce::Justification::centred);
+    }
 }
 
 void MainView::paintControls (juce::Graphics& g)
@@ -862,7 +1011,7 @@ void MainView::paintControls (juce::Graphics& g)
     const auto& th = themeFor (stateIndex);
     const auto& sf = th.side;
     const auto& f = Fonts::get();
-    const auto e = makeParams (stateIndex, proc.getDose01(), proc.getTuningHz());
+    const auto e = proc.makeTarget();
     const float rad = juce::jmin (th.radius, 9.0f);
 
     drawText (g, "REFERENCE PITCH  A4", { 786, 88, 220, 16 }, f.manropeBold, 10.5f, sf.dim, juce::Justification::centredLeft, 0.1f);
@@ -890,15 +1039,16 @@ void MainView::paintControls (juce::Graphics& g)
         { "ECHO", juce::jlimit (0.0f, 1.0f, e[EchoMix] * 2.0f) },
         { "SPACE", juce::jlimit (0.0f, 1.0f, e[ReverbMix] * 1.6f) },
         { "MORPH", juce::jlimit (0.0f, 1.0f, e[PhaserMix] + e[ShiftMix] + e[ChorusMix] * 0.5f + e[Wah]) },
-        { "MOTION", juce::jlimit (0.0f, 1.0f, e[PanDepth] + e[Pump] + e[Trem] + e[Stutter]) },
+        { "MOTION", juce::jlimit (0.0f, 1.0f, e[PanDepth] + e[Pump] + e[Trem]) },
+        { "CHOP", juce::jlimit (0.0f, 1.0f, e[Stutter] * 1.5f) },
     };
     drawText (g, "LINDONED ENGINE", { 786, 326, 160, 16 }, f.manropeBold, 10.5f, sf.dim, juce::Justification::centredLeft, 0.1f);
     const float cents = e[Pitch] * 100.0f;
     drawText (g, (cents >= 0 ? "+" : "") + juce::String (juce::roundToInt (cents)) + " ct", { 900, 326, 106, 16 }, f.manropeBold, 10.5f, sf.dim,
               juce::Justification::centredRight);
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < (int) std::size (bars); ++i)
     {
-        const float y = 356.0f + (float) i * 34.0f;
+        const float y = 354.0f + (float) i * 30.0f;
         drawText (g, bars[i].name, { 786, y, 70, 14 }, f.manropeBold, 10.5f, sf.text);
         const Rectangle<float> track (786.0f, y + 18.0f, 220.0f, 6.0f);
         g.setColour (sf.text.withAlpha (0.12f));
@@ -908,6 +1058,22 @@ void MainView::paintControls (juce::Graphics& g)
             g.setColour (sf.accent);
             g.fillRoundedRectangle (track.withWidth (juce::jmax (6.0f, track.getWidth() * bars[i].v)), 3.0f);
         }
+    }
+
+    // SLOW card
+    const Rectangle<float> card (782, 630, 228, 102);
+    g.setColour (sf.text.withAlpha (0.06f));
+    g.fillRoundedRectangle (card, juce::jmin (th.radius, 12.0f));
+    drawText (g, "SLOW", { 796, 642, 70, 16 }, f.manropeBold, 11.0f, sf.text, juce::Justification::centredLeft, 0.2f);
+    drawText (g, juce::String::fromUTF8 (u8"тон вниз,\nкак плёнка"), { 796, 662, 76, 30 }, f.manrope, 10.0f, sf.dim, juce::Justification::topLeft);
+    const std::pair<const char*, juce::Slider*> knobs[] = { { "SPEED", &slowSpeed }, { "WARP", &slowWarp } };
+    for (auto [label, s] : knobs)
+    {
+        const auto b = s->getBounds().toFloat();
+        drawText (g, label, { b.getX() - 6.0f, 636.0f, b.getWidth() + 12.0f, 16.0f }, f.manropeBold, 9.5f, sf.dim, juce::Justification::centred, 0.1f);
+        const auto v = s == &slowSpeed ? (s->getValue() > 0.05 ? "-" : "") + juce::String (juce::roundToInt (s->getValue())) + "%"
+                                       : juce::String (juce::roundToInt (s->getValue())) + "%";
+        drawText (g, v, { b.getX() - 6.0f, 708.0f, b.getWidth() + 12.0f, 16.0f }, f.manropeBold, 11.5f, sf.text, juce::Justification::centred);
     }
 }
 
@@ -960,12 +1126,53 @@ void MainView::mouseUp (const juce::MouseEvent& ev)
             tuningAtt->setValueAsCompleteGesture ((float) i);
             return;
         }
+    for (int i = 0; i < 4; ++i)
+        if (chopSegment (i).contains (p))
+        {
+            chopRateAtt->setValueAsCompleteGesture ((float) i);
+            return;
+        }
+
+    const int prog = proc.getCurrentProgram();
+    const int n = numFactoryPresets();
+    const int cur = isFactoryProgram (prog) ? prog - 1 : -1;
+    if (presetButton (0).contains (p))
+        loadProgram (programForFactoryPreset (cur < 0 ? n - 1 : (cur + n - 1) % n));
+    else if (presetButton (2).contains (p))
+        loadProgram (programForFactoryPreset ((cur + 1) % n));
+    else if (presetButton (1).contains (p))
+    {
+        juce::PopupMenu menu;
+        menu.addSectionHeader ("LINDONED PRESETS");
+        for (int i = 0; i < n; ++i)
+            menu.addItem (programForFactoryPreset (i) + 1, factoryPreset (i).name, true, prog == programForFactoryPreset (i));
+        juce::PopupMenu states;
+        for (int k = 1 + n; k < numPrograms(); ++k)
+            states.addItem (k + 1, programPreset (k).name, true, prog == k);
+        menu.addSeparator();
+        menu.addSubMenu ("States x Dose", states);
+        menu.addItem (1, "Clean", true, prog == 0);
+        juce::Component::SafePointer<MainView> safe (this);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (presetButton (1).toNearestInt())),
+                            [safe] (int result)
+                            {
+                                if (safe != nullptr && result > 0)
+                                    safe->loadProgram (result - 1);
+                            });
+    }
+}
+
+void MainView::loadProgram (int program)
+{
+    proc.setCurrentProgram (program);
+    proc.updateHostDisplay (juce::AudioProcessor::ChangeDetails().withProgramChanged (true));
+    repaint();
 }
 
 void MainView::mouseMove (const juce::MouseEvent& ev)
 {
     const auto p = ev.position;
-    hoverRow = hoverStage = hoverTuning = -1;
+    hoverRow = hoverStage = hoverTuning = hoverChop = hoverPreset = -1;
     for (int i = 0; i <= numStates; ++i)
         if (stateRow (i).contains (p))
             hoverRow = i;
@@ -975,10 +1182,16 @@ void MainView::mouseMove (const juce::MouseEvent& ev)
     for (int i = 0; i < 5; ++i)
         if (tuningSegment (i).contains (p))
             hoverTuning = i;
-    setMouseCursor (hoverRow + hoverStage + hoverTuning > -3 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    for (int i = 0; i < 4; ++i)
+        if (chopSegment (i).contains (p))
+            hoverChop = i;
+    for (int i = 0; i < 3; ++i)
+        if (presetButton (i).contains (p))
+            hoverPreset = i;
+    setMouseCursor (hoverRow + hoverStage + hoverTuning + hoverChop + hoverPreset > -5 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
-void MainView::mouseExit (const juce::MouseEvent&) { hoverRow = hoverStage = hoverTuning = -1; }
+void MainView::mouseExit (const juce::MouseEvent&) { hoverRow = hoverStage = hoverTuning = hoverChop = hoverPreset = -1; }
 } // namespace lnd::ui
 
 LindonatorEditor::LindonatorEditor (LindonatorProcessor& p) : AudioProcessorEditor (p), view (p)

@@ -44,6 +44,9 @@ enum P
     Breathe,
     BreatheRate,
     GainDb,
+    StutGrid,     // stutter grid steps per quarter note (2 = 1/8)
+    StutRepeats,  // total plays of a slice; 0 = random 1..3
+    StutReverse,  // probability a slice plays backwards
     Count
 };
 
@@ -72,6 +75,7 @@ struct EngineParams
         e[Width] = 1.0f;
         e[PanRate] = 0.1f;
         e[BreatheRate] = 0.1f;
+        e[StutGrid] = 2.0f;
         return e;
     }
 };

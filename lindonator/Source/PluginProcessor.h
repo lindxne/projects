@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Engine.h"
+#include "Presets.h"
 #include "States.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -28,7 +29,7 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 20.0; }
 
-    int getNumPrograms() override { return 1 + lnd::numStates * lnd::numStages; }
+    int getNumPrograms() override { return lnd::numPrograms(); }
     int getCurrentProgram() override { return currentProgram; }
     void setCurrentProgram (int index) override;
     const juce::String getProgramName (int index) override;
@@ -40,6 +41,8 @@ public:
     int getStateIndex() const;
     float getDose01() const;
     float getTuningHz() const;
+    lnd::EngineParams makeTarget() const; // state params + CHOP overlay
+    juce::String getPresetLabel() const;
     float getOutputLevel() const noexcept { return outputLevel.load(); }
 
     juce::AudioProcessorValueTreeState apvts;
@@ -56,6 +59,14 @@ private:
     std::atomic<float>* tuningParam = nullptr;
     std::atomic<float>* mixParam = nullptr;
     std::atomic<float>* outputParam = nullptr;
+    std::atomic<float>* chopParam = nullptr;
+    std::atomic<float>* chopRateParam = nullptr;
+    std::atomic<float>* chopRepeatParam = nullptr;
+    std::atomic<float>* chopReverseParam = nullptr;
+    std::atomic<float>* slowParam = nullptr;
+    std::atomic<float>* warpParam = nullptr;
+
+    bool matchesPreset (const lnd::Preset&) const;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LindonatorProcessor)
 };

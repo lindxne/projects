@@ -31,7 +31,7 @@ void Engine::prepare (double sampleRate, int maxBlockSize)
     for (auto& w : walk)
         w.prepare ((float) sr);
     for (auto& l : stutLine)
-        l.prepare ((int) (2.5 * sr));
+        l.prepare ((int) (6.0 * sr));
     for (auto& l : echoLine)
         l.prepare ((int) (4.1 * sr));
     for (int i = 0; i < fdnN; ++i)
@@ -69,7 +69,7 @@ void Engine::reset()
         *f = {};
     std::fill (std::begin (fdnLp), std::end (fdnLp), 0.0f);
     echoLp[0] = echoLp[1] = echoHp[0] = echoHp[1] = 0.0f;
-    echoActive = reverbActive = repeating = false;
+    echoActive = reverbActive = repeating = reversed = false;
     stutEnv = compEnv = inEnv = outEnv = 0.0f;
     matchGain = 1.0f;
     lastGrid = -1;
@@ -339,21 +339,23 @@ void Engine::processSub (float* l, float* r, int n)
         }
     });
 
-    // 9. stutter (time hiccups on a 1/8 grid)
+    // 9. stutter / chop (slice repeats on a tempo grid, optionally reversed)
     {
         const float prob = cur[Stutter];
-        sliceLen = juce::jlimit (64, stutLine[0].size() / 2, (int) (0.5 * 60.0 / bpmNow * sr));
+        const double grid = juce::jlimit (1.0, 8.0, (double) tgt[StutGrid]);
+        const int lineSize = stutLine[0].size();
+        sliceLen = juce::jlimit (64, lineSize / 2, (int) (60.0 / bpmNow / grid * sr));
         const float envStep = 1.0f / (0.004f * fs);
         for (int i = 0; i < n; ++i)
         {
             stutLine[0].push (l[i]);
             stutLine[1].push (r[i]);
-            stutFilled = juce::jmin (stutFilled + 1, stutLine[0].size());
+            stutFilled = juce::jmin (stutFilled + 1, lineSize);
 
-            const long long grid = (long long) std::floor ((beatStart + beatInc * i) * 2.0);
-            if (grid != lastGrid)
+            const long long step = (long long) std::floor ((beatStart + beatInc * i) * grid);
+            if (step != lastGrid)
             {
-                lastGrid = grid;
+                lastGrid = step;
                 if (repeating && repeatsLeft > 0)
                 {
                     --repeatsLeft;
@@ -364,7 +366,9 @@ void Engine::processSub (float* l, float* r, int n)
                 else if (prob > 0.001f && stutFilled >= sliceLen && rng.nextFloat() < prob)
                 {
                     repeating = true;
-                    repeatsLeft = rng.nextInt (3);
+                    const int plays = (int) tgt[StutRepeats];
+                    repeatsLeft = juce::jmin (plays >= 1 ? plays - 1 : rng.nextInt (3), lineSize / sliceLen - 2);
+                    reversed = rng.nextFloat() < tgt[StutReverse];
                     repeatPos = 0;
                     sliceStartDelay = sliceLen;
                 }
@@ -375,7 +379,8 @@ void Engine::processSub (float* l, float* r, int n)
             {
                 active = true;
                 // the slice started sliceStartDelay samples before the trigger; it keeps receding as we write
-                const int d = juce::jmin (stutLine[0].size() - 8, sliceStartDelay - repeatPos);
+                const int k = reversed ? juce::jmax (0, sliceLen - 1 - repeatPos) : repeatPos;
+                const int d = juce::jlimit (1, lineSize - 8, sliceStartDelay - k);
                 const float edge = juce::jmin (1.0f, (float) juce::jmin (repeatPos, sliceLen - repeatPos) / 64.0f);
                 const float sl = stutLine[0].readInt (d) * edge, sr2 = stutLine[1].readInt (d) * edge;
                 l[i] += (sl - l[i]) * stutEnv;

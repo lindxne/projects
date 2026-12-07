@@ -65,7 +65,7 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
 
-    static constexpr int baseWidth = 1040, baseHeight = 660;
+    static constexpr int baseWidth = 1040, baseHeight = 760;
     void setAnimationTime (float t) { time = t; }
 
 private:
@@ -80,16 +80,19 @@ private:
     juce::Rectangle<float> stateRow (int i) const; // 0 = clean, 1..numStates
     juce::Rectangle<float> stageButton (int i) const;
     juce::Rectangle<float> tuningSegment (int i) const;
+    juce::Rectangle<float> chopSegment (int i) const;
+    juce::Rectangle<float> presetButton (int i) const; // 0 = prev, 1 = name, 2 = next
+    void loadProgram (int program);
 
     LindonatorProcessor& proc;
     LookAndFeel lnf;
     Backdrop backdrop;
     std::array<juce::Image, numStates + 1> thumbs;
     juce::Image grain;
-    juce::Slider dose, mix, output;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> doseAtt, mixAtt, outAtt;
-    std::unique_ptr<juce::ParameterAttachment> stateAtt, tuningAtt;
-    int stateIndex = noState, tuningIndex = 0, hoverRow = -1, hoverStage = -1, hoverTuning = -1;
+    juce::Slider dose, mix, output, chopAmount, chopRepeat, chopReverse, slowSpeed, slowWarp;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> doseAtt, mixAtt, outAtt, chopAtt, chopRepeatAtt, chopReverseAtt, slowAtt, warpAtt;
+    std::unique_ptr<juce::ParameterAttachment> stateAtt, tuningAtt, chopRateAtt;
+    int stateIndex = noState, tuningIndex = 0, chopRateIndex = 1, hoverRow = -1, hoverStage = -1, hoverTuning = -1, hoverChop = -1, hoverPreset = -1;
     float time = 0.0f, level = 0.0f;
 };
 } // namespace lnd::ui
