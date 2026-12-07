@@ -829,8 +829,7 @@ void MainView::openLookEditor()
     lookEditor->onCancel = [this] { closeLookEditor (false); };
     lookEditor->onSave = [this] (const juce::String& name)
     {
-        const auto file = LindonatorProcessor::userPresetDir().getChildFile (juce::File::createLegalFileName (name.isEmpty() ? "My Preset" : name))
-                              .withFileExtension ("lindonator");
+        const auto file = LindonatorProcessor::userPresetDir().getChildFile (juce::File::createLegalFileName (name.isEmpty() ? "My Preset" : name) + ".lindonator");
         if (proc.saveUserPreset (file))
             closeLookEditor (true);
     };
