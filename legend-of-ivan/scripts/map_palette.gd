@@ -51,9 +51,11 @@ static func lookup(rgb: int) -> int:
 	var g := (rgb >> 8) & 255
 	var b := rgb & 255
 	var best := GRASS
-	var best_d := 40 * 40 * 3
+	var best_d := 1 << 30
 	for key in COLORS:
 		var k: int = key
+		if COLORS[key] >= MARKER_BASE:
+			continue
 		var dr := r - ((k >> 16) & 255)
 		var dg := g - ((k >> 8) & 255)
 		var db := b - (k & 255)
