@@ -48,18 +48,18 @@ func show_title() -> void:
 	_clear()
 	_show_screen(UI.screen(Color(0.06, 0.12, 0.08), [
 		UI.label("ЛЕГЕНДА ОБ ИВАНЕ", 22, Color(1, 0.84, 0.3)),
-		UI.label("приключение в родном городке", 8, Color(0.8, 0.9, 0.8)),
+		UI.label("приключение в Хатежино", 8, Color(0.8, 0.9, 0.8)),
 		UI.hero_image(3),
 	], [
 		["Новая игра", start_game],
 		["Выход", func(): get_tree().quit()],
 	]))
-	var hint := UI.label("WASD/стрелки — ходить   J/Пробел — меч   E — говорить   Esc — пауза   F11 — экран", 6, Color(0.7, 0.7, 0.7))
+	var hint := UI.label("WASD/стрелки — ходить   J/Пробел — микрофон   E — говорить   Esc — пауза   F11 — экран", 6, Color(0.7, 0.7, 0.7))
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.position = Vector2(0, 168)
 	hint.size = Vector2(320, 10)
 	screen.add_child(hint)
-	Sfx.play_music("overworld")
+	Sfx.play_music("title")
 
 func start_game() -> void:
 	Game.reset()
@@ -96,7 +96,7 @@ func victory() -> void:
 	Sfx.play_music("overworld")
 	var t := int(Game.play_time)
 	_show_screen(UI.screen(Color(0.08, 0.08, 0.2), [
-		UI.label("ИВАН СПАС ГОРОДОК!", 18, Color(1, 0.84, 0.3)),
+		UI.label("ИВАН СПАС ХАТЕЖИНО!", 18, Color(1, 0.84, 0.3)),
 		UI.hero_image(3),
 		UI.label("Время: %d:%02d   Монеты: %d   Врагов побеждено: %d" % [t / 60, t % 60, Game.coins, Game.kills], 8),
 		UI.label("Спасибо за игру!", 8, Color(0.8, 0.9, 1)),

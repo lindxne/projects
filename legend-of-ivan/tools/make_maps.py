@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Generate placeholder maps/overworld.png and maps/dungeon.png (1 pixel = 1 tile)."""
+"""Generate maps/dungeon.png (1 pixel = 1 tile). `--placeholder-overworld` also writes the old invented town.
+
+The real overworld (Khatezhino) comes from tools/osm_to_map.py."""
 import math
 import os
 import random
@@ -225,7 +227,9 @@ def dungeon():
 
 
 if __name__ == "__main__":
+    import sys
     os.makedirs(MAPS, exist_ok=True)
-    overworld()
+    if "--placeholder-overworld" in sys.argv:
+        overworld()
     dungeon()
     print("maps written to", os.path.abspath(MAPS))

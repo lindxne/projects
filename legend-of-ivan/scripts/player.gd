@@ -96,7 +96,7 @@ func start_swing() -> void:
 	if swing_t > 0.0:
 		return
 	if not Game.has_sword:
-		Game.message("У тебя нет меча! Поговори со стариком (E).")
+		Game.message("У тебя нет микрофона! Поговори со стариком (E).")
 		return
 	swing_t = SWING_TIME
 	swing_hits.clear()

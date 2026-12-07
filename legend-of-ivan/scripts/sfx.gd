@@ -35,6 +35,102 @@ func _ready() -> void:
 	sounds["gameover"] = _seq([[392, 0.2], [330, 0.2], [262, 0.2], [196, 0.6]], "square", 0.25)
 	sounds["thud"] = _tone(90, 30, 0.25, "noise", 0.4)
 	_build_music()
+	music["title"] = music["overworld"]
+	_load_custom()
+
+## Recorded tracks override the built-in ones: sounds/<name>.ogg|mp3|wav,
+## either bundled in res://sounds or in a "sounds" folder next to the game executable.
+const CUSTOM := {"title": "music", "overworld": "music", "boss": "music", "hit": "swing"}
+
+func _load_custom() -> void:
+	var dirs := ["res://sounds", OS.get_executable_path().get_base_dir().path_join("sounds")]
+	for base in CUSTOM:
+		for d in dirs:
+			var st: AudioStream = null
+			for ext in ["ogg", "mp3", "wav"]:
+				st = _load_stream("%s/%s.%s" % [d, base, ext], ext)
+				if st:
+					break
+			if st == null:
+				continue
+			var is_music: bool = CUSTOM[base] == "music"
+			if is_music:
+				_set_loop(st)
+				music[base] = st
+			else:
+				sounds[CUSTOM[base]] = st
+			print("custom sound: ", base)
+
+func _load_stream(path: String, ext: String) -> AudioStream:
+	if path.begins_with("res://"):
+		return load(path) as AudioStream if ResourceLoader.exists(path) else null
+	if not FileAccess.file_exists(path):
+		return null
+	match ext:
+		"ogg":
+			return AudioStreamOggVorbis.load_from_file(path)
+		"mp3":
+			var s := AudioStreamMP3.new()
+			s.data = FileAccess.get_file_as_bytes(path)
+			return s
+		"wav":
+			return _load_wav(FileAccess.get_file_as_bytes(path))
+	return null
+
+func _set_loop(st: AudioStream) -> void:
+	if st is AudioStreamOggVorbis or st is AudioStreamMP3:
+		st.loop = true
+	elif st is AudioStreamWAV:
+		var wav := st as AudioStreamWAV
+		var frame := (2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1) * (2 if wav.stereo else 1)
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = wav.data.size() / frame
+
+## Minimal RIFF/WAVE reader: PCM 8/16/24/32-bit and 32-bit float, mono or stereo.
+func _load_wav(bytes: PackedByteArray) -> AudioStreamWAV:
+	if bytes.size() < 44 or bytes.slice(0, 4).get_string_from_ascii() != "RIFF":
+		return null
+	var pos := 12
+	var fmt := 0
+	var channels := 0
+	var rate := 0
+	var bits := 0
+	var data := PackedByteArray()
+	while pos + 8 <= bytes.size():
+		var id := bytes.slice(pos, pos + 4).get_string_from_ascii()
+		var size := bytes.decode_u32(pos + 4)
+		var body := pos + 8
+		if id == "fmt ":
+			fmt = bytes.decode_u16(body)
+			channels = bytes.decode_u16(body + 2)
+			rate = bytes.decode_u32(body + 4)
+			bits = bytes.decode_u16(body + 14)
+		elif id == "data":
+			data = bytes.slice(body, mini(body + size, bytes.size()))
+		pos = body + size + (size & 1)
+	if data.is_empty() or channels < 1 or channels > 2 or not (fmt == 1 or fmt == 3 or fmt == 0xFFFE):
+		return null
+	var out := PackedByteArray()
+	var step := bits / 8
+	var n := data.size() / step
+	out.resize(n * 2)
+	for i in n:
+		var o := i * step
+		var v: int
+		match bits:
+			8: v = (data[o] - 128) << 8
+			16: v = data.decode_s16(o)
+			24: v = (data[o + 1] | (data[o + 2] << 8)) - (65536 if data[o + 2] >= 128 else 0)
+			32: v = int(clampf(data.decode_float(o), -1.0, 1.0) * 32767.0) if fmt != 1 else data.decode_s32(o) >> 16
+			_: return null
+		out.encode_s16(i * 2, v)
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = rate
+	s.stereo = channels == 2
+	s.data = out
+	return s
 
 func play(sound_name: String) -> void:
 	if not sounds.has(sound_name):

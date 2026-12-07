@@ -87,30 +87,20 @@ func _run() -> void:
 		await _press("attack", 2)
 		await _frames(20)
 	_check(Game.kills > kills, "killed enemy")
-	# go to dungeon via cave
-	w.player.position = w.cell_center(w.cave_cell + Vector2i(0, 1))
-	await _frames(10)
-	for i in 20:
-		if main.world != w:
-			break
-		await _press("move_up", 10)
-	await _frames(40)
-	w = main.world
-	_check(w != null and w.map_name == "dungeon", "entered dungeon")
-	await _shot("05_dungeon")
-	# locked door without key
-	Game.keys = 1
-	w.player.position = w.cell_center(Vector2i(39, 19))
-	await _press("move_up", 20)
-	await _frames(10)
-	_check(Game.keys == 0, "door unlocked")
-	# boss
-	w.player.position = w.cell_center(Vector2i(39, 11))
+	_check(w.cave_cell.x < 0, "no cave on the Khatezhino map")
+	var named := 0
+	for n in w.npcs:
+		if not n.is_old_man and not n.speaker in World.NPC_NAMES:
+			named += 1
+	_check(named >= 10, "named NPCs from overworld.json")
+	# boss in the forest clearing
+	var b: Boss = w.boss
+	_check(b != null, "boss exists")
 	Game.max_hp = 40
 	Game.hp = 40
+	w.player.position = b.position + Vector2(0, 40)
 	await _frames(60)
 	await _shot("06_boss")
-	var b: Boss = w.boss
 	for i in 200:
 		if not is_instance_valid(b):
 			break
@@ -126,9 +116,5 @@ func _run() -> void:
 	await _frames(5)
 	await _shot("07_victory")
 	_check(main.world == null and main.screen != null, "victory screen")
-	# overworld return trip
-	main.enter_world("overworld", true)
-	await _frames(20)
-	_check(main.world.player.position.distance_to(main.world.cell_center(main.world.cave_cell)) < 40, "returned near cave")
 	print("SMOKE OK")
 	tree.quit(0)

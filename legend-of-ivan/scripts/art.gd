@@ -162,20 +162,20 @@ const KEY := [
 	"..KKK...",
 ]
 const SWORD := [
-	"..W..",
-	".WLW.",
-	".WLW.",
-	".WLW.",
-	".WLW.",
-	".WLW.",
-	".WLW.",
-	".WLW.",
-	".WLW.",
-	"GGGGG",
-	"..B..",
-	"..B..",
-	"..B..",
-	"..G..",
+	".GGG.",
+	"GLGLG",
+	"GGLGG",
+	"GLGLG",
+	".GGG.",
+	"..R..",
+	".KDK.",
+	".KDK.",
+	".KDK.",
+	".KDK.",
+	".KKK.",
+	"..K..",
+	"..C..",
+	"..C..",
 ]
 const ARROW := [
 	"F.....W.",
@@ -567,7 +567,7 @@ func _build_items() -> void:
 	hi.resize(16, 16, Image.INTERPOLATE_NEAREST)
 	big.blit_rect(hi, Rect2i(0, 0, 16, 16), Vector2i(1, 1))
 	container_tex = ImageTexture.create_from_image(big)
-	sword_texture = sprite(SWORD, {"W": _c(232, 238, 248), "L": _c(168, 180, 204), "G": _c(232, 190, 50), "B": _c(110, 70, 36)})
+	sword_texture = sprite(SWORD, {"G": _c(214, 218, 228), "L": _c(120, 126, 142), "R": _c(210, 40, 40), "K": _c(36, 36, 44), "D": _c(88, 88, 104), "C": _c(20, 20, 24)})
 	arrow_texture = sprite(ARROW, {"F": _c(230, 230, 230), "B": _c(150, 100, 50), "W": _c(200, 200, 210)})
 	var fb := Image.create(8, 8, false, Image.FORMAT_RGBA8)
 	for y in 8:

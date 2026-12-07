@@ -8,12 +8,12 @@ const NPC_NAMES := ["Тётя Галя", "Дядя Коля", "Сосед Вит
 const NPC_LINES := [
 	["Иван, ты опять без шапки? Мама будет ругаться!", "И слизней этих по огороду развелось..."],
 	["Маршрутка опять не пришла.", "Говорят, её съел Король Слизней. Я не удивлён."],
-	["Слышал? В старой пещере за городом поселилось что-то большое.", "По ночам оттуда булькает."],
-	["Внучек, покушай перед подвигом!", "...Ладно, держи хотя бы совет: скелеты стреляют, держись от них сбоку."],
+	["Слышал? В лесу за деревней поселилось что-то большое.", "По ночам оттуда булькает."],
+	["Внучек, покушай перед подвигом!", "...Ладно, держи хотя бы совет: лучники стреляют, держись от них сбоку."],
 	["Хлеба нет. Молока нет. Слизни всё съели.", "Принеси хоть монет, что ли."],
 	["Э, слышь, Иван, есть чё?", "Ладно, иди, герой. Только Короля этого завали."],
-	["Вам письмо! От кого? Без подписи. Пахнет слизью.", "В подземелье ищи ключ — дверь к боссу заперта."],
-	["Мяу.", "(Кажется, он хочет, чтобы ты спас город.)"],
+	["Вам письмо! От кого? Без подписи. Пахнет слизью.", "Король Слизней сидит на поляне в лесу, к юго-западу."],
+	["Мяу.", "(Кажется, он хочет, чтобы ты спас Хатежино.)"],
 ]
 
 var map_name := ""
@@ -90,6 +90,7 @@ func setup(name_: String, from_dungeon: bool) -> void:
 	entities.add_child(player)
 	player.set_camera_limits(w * T, h * T)
 	var npc_i := 0
+	var npc_info := _load_npc_info(name_)
 	for m in markers:
 		var cell: Vector2i = m[0]
 		var pos := cell_center(cell)
@@ -112,8 +113,9 @@ func setup(name_: String, from_dungeon: bool) -> void:
 					pk.save_id = id
 			MapPalette.M_NPC:
 				var n := _add_npc(pos)
-				n.speaker = NPC_NAMES[npc_i % NPC_NAMES.size()]
-				n.lines = NPC_LINES[npc_i % NPC_LINES.size()]
+				var info: Dictionary = npc_info.get(cell, {})
+				n.speaker = info.get("name", NPC_NAMES[npc_i % NPC_NAMES.size()])
+				n.lines = info.get("lines", NPC_LINES[npc_i % NPC_LINES.size()])
 				n.texture = Art.npc_textures[npc_i % Art.npc_textures.size()]
 				npc_i += 1
 			MapPalette.M_OLDMAN:
@@ -125,6 +127,18 @@ func setup(name_: String, from_dungeon: bool) -> void:
 		entities.add_child(n)
 	Sfx.play_music("dungeon" if name_ == "dungeon" else "overworld")
 	_update_activation()
+
+## Optional maps/<name>.json: {"npcs": [{"x", "y", "name", "lines"}]} keyed by marker cell.
+func _load_npc_info(name_: String) -> Dictionary:
+	var out := {}
+	var path := "res://maps/%s.json" % name_
+	if not FileAccess.file_exists(path):
+		return out
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if data is Dictionary:
+		for n in data.get("npcs", []):
+			out[Vector2i(int(n["x"]), int(n["y"]))] = n
+	return out
 
 func _add_npc(pos: Vector2) -> NPC:
 	var n := NPC.new()
@@ -344,17 +358,17 @@ func try_interact(pl: Player) -> void:
 		if not Game.has_sword:
 			dlg.open("Старик", [
 				"Иван! Наконец-то ты проснулся.",
-				"Пока ты спал, Король Слизней занял старое подземелье за городом.",
+				"Пока ты спал, Король Слизней поселился в лесу за Хатежино.",
 				"Его слизни уже лезут на наши улицы!",
 				"Опасно идти одному! Возьми это.",
 			], func():
 				Game.has_sword = true
 				Sfx.play("item")
-				Game.message("Получен МЕЧ!  Атака: J / Пробел"))
+				Game.message("Получен МИКРОФОН!  Атака: J / Пробел"))
 		else:
 			dlg.open("Старик", [
-				"Вход в подземелье — тёмная пещера в скалах за городом.",
-				"Дверь к Королю заперта. Ключ спрятан где-то внутри.",
+				"Король Слизней сидит на поляне в лесу, к юго-западу от деревни.",
+				"Иди по улицам на юго-запад, а там по лесной тропинке.",
 			])
 	else:
 		dlg.open(best.speaker, best.lines)
@@ -438,7 +452,7 @@ func _process(delta: float) -> void:
 		else:
 			trigger_cooldown = 1.0
 			player.knock = Vector2(0, 160)
-			Game.message("Без меча туда лучше не соваться...")
+			Game.message("Без микрофона туда лучше не соваться...")
 	elif k == MapPalette.EXIT:
 		_leave("overworld", true)
 
