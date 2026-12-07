@@ -350,7 +350,7 @@ void applyTrims (EngineParams& e, const float* trims)
     static const std::vector<Target> groups[numModules] = {
         { { Pitch, -7.0f, false } },
         { { Wow, 0.6f, false }, { Drunk, 0.5f, false }, { Flutter, 0.4f, false } },
-        { { LpHz, 1500.0f, true }, { HighShelfDb, -8.0f, false } },
+        { { LpHz, 1500.0f, true }, { HighShelfDb, -8.0f, false }, { Breathe, 0.1f, false } },
         { { Drive, 0.8f, false }, { Comp, 0.8f, false } },
         { { EchoMix, 0.5f, false }, { EchoFb, 0.7f, false } },
         { { ReverbMix, 0.7f, false }, { ReverbDecay, 10.0f, false }, { ReverbSize, 1.8f, false } },
@@ -367,6 +367,8 @@ void applyTrims (EngineParams& e, const float* trims)
         {
             float& v = e[g.p];
             const float base = n[g.p];
+            if (t > 0.0f && (g.max - base) * (v - g.max) > 0.0f)
+                continue; // already stronger than this trim's target
             if (g.log)
                 v = t < 0.0f ? base * std::pow (v / base, 1.0f + t) : v * std::pow (g.max / v, t);
             else
