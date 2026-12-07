@@ -29,21 +29,23 @@ int numFactoryPresets() { return numFactory; }
 const Preset& factoryPreset (int index) { return factory[juce::jlimit (0, numFactory - 1, index)]; }
 
 int numPrograms() { return 1 + numFactory + numStates * numStages; }
-bool isFactoryProgram (int program) { return program >= 1 && program <= numFactory; }
-int programForFactoryPreset (int index) { return 1 + juce::jlimit (0, numFactory - 1, index); }
+// named presets go last so the Clean + state x stage indices hosts already saved keep their meaning
+constexpr int firstFactory = 1 + numStates * numStages;
+bool isFactoryProgram (int program) { return program >= firstFactory && program < firstFactory + numFactory; }
+int programForFactoryPreset (int index) { return firstFactory + juce::jlimit (0, numFactory - 1, index); }
 
 Preset programPreset (int program)
 {
     program = juce::jlimit (0, numPrograms() - 1, program);
     if (isFactoryProgram (program))
-        return factory[program - 1];
+        return factory[program - firstFactory];
     Preset p;
     if (program == 0)
     {
         p.name = stateDisplayName (noState);
         return p;
     }
-    const int k = program - 1 - numFactory;
+    const int k = program - 1;
     const int state = k / numStages, stage = k % numStages + 1;
     p.name = stateDisplayName (state) + " " + juce::String (stage);
     p.stateChoice = state + 1;

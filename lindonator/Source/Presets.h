@@ -21,7 +21,7 @@ struct Preset
 int numFactoryPresets();
 const Preset& factoryPreset (int index);
 
-// Host program list: 0 = Clean, then factory presets, then every state x stage.
+// Host program list: 0 = Clean, every state x stage, then the named factory presets.
 int numPrograms();
 Preset programPreset (int program);
 bool isFactoryProgram (int program);

@@ -26,7 +26,7 @@ Before a state is picked the plugin is a clean grey glass panel and audio passes
 - **DOSE** 0–100 % — 0 is bit-transparent; 1–5 buttons jump to each stage. Description of the stage is shown below.
 - **REFERENCE PITCH** — AUTO (state default, fades in with dose), 432 / 440 / 442 / 444 Hz.
 - **MIX**, **OUTPUT**. Built-in loudness matching keeps stages at similar level.
-- Host programs: Clean, the named presets, then every state × 5 stages.
+- Host programs: Clean, every state × 5 stages, then the named presets.
 
 ## Install (Windows / FL Studio)
 1. Download `Lindonator-windows` from the GitHub Actions run, unzip.

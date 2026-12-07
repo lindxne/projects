@@ -1135,7 +1135,7 @@ void MainView::mouseUp (const juce::MouseEvent& ev)
 
     const int prog = proc.getCurrentProgram();
     const int n = numFactoryPresets();
-    const int cur = isFactoryProgram (prog) ? prog - 1 : -1;
+    const int cur = isFactoryProgram (prog) ? prog - programForFactoryPreset (0) : -1;
     if (presetButton (0).contains (p))
         loadProgram (programForFactoryPreset (cur < 0 ? n - 1 : (cur + n - 1) % n));
     else if (presetButton (2).contains (p))
@@ -1147,7 +1147,7 @@ void MainView::mouseUp (const juce::MouseEvent& ev)
         for (int i = 0; i < n; ++i)
             menu.addItem (programForFactoryPreset (i) + 1, factoryPreset (i).name, true, prog == programForFactoryPreset (i));
         juce::PopupMenu states;
-        for (int k = 1 + n; k < numPrograms(); ++k)
+        for (int k = 1; k < programForFactoryPreset (0); ++k)
             states.addItem (k + 1, programPreset (k).name, true, prog == k);
         menu.addSeparator();
         menu.addSubMenu ("States x Dose", states);
