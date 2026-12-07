@@ -115,6 +115,7 @@ func hurt(dmg: int, from: Vector2) -> void:
 	invuln = 0.4
 	knock = (position - from).normalized() * 80.0
 	Sfx.play("hit")
+	Game.feedback("large" if hp <= dmg else "medium")
 	if hp <= 0:
 		die()
 

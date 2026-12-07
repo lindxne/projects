@@ -77,6 +77,7 @@ func enter_world(map: String, from_dungeon := false) -> void:
 	Game.block_input(200)
 
 func game_over() -> void:
+	Engine.time_scale = 1.0
 	_clear()
 	Sfx.stop_music()
 	Sfx.play("gameover")
@@ -92,6 +93,7 @@ func game_over() -> void:
 	]))
 
 func victory() -> void:
+	Engine.time_scale = 1.0
 	_clear()
 	Sfx.play_music("overworld")
 	var t := int(Game.play_time)

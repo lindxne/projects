@@ -14,6 +14,8 @@ func run(m: Node) -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await tree.process_frame
+	while Engine.time_scale < 1.0:
+		await tree.process_frame
 
 func _shot(name_: String) -> void:
 	if shots == "":
@@ -87,6 +89,14 @@ func _run() -> void:
 		await _press("attack", 2)
 		await _frames(20)
 	_check(Game.kills > kills, "killed enemy")
+	Game.hit_stop(0.05)
+	await tree.create_timer(0.03, true, false, true).timeout
+	Game.hit_stop(0.1)
+	await tree.create_timer(0.2, true, false, true).timeout
+	_check(is_equal_approx(Engine.time_scale, 1.0), "hit-stop restores time scale")
+	w.player.add_trauma(1.0)
+	await tree.create_timer(0.8, true, false, true).timeout
+	_check(w.player.trauma == 0.0 and w.player.cam.offset == Vector2.ZERO, "shake decays to rest")
 	_check(w.cave_cell.x < 0, "no cave on the Khatezhino map")
 	var named := 0
 	for n in w.npcs:

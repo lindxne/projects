@@ -11,6 +11,8 @@ var swing_hits := {}
 var sword: Sprite2D
 var arc: Sprite2D
 var cam: Camera2D
+var trauma := 0.0
+var _shake_t := 0.0
 var dead := false
 
 func _ready() -> void:
@@ -45,7 +47,22 @@ func set_camera_limits(w: int, h: int) -> void:
 	cam.limit_bottom = h
 	cam.reset_smoothing()
 
+func add_trauma(amount: float) -> void:
+	trauma = clampf(trauma + amount, 0.0, 1.0)
+
+func _update_shake(delta: float) -> void:
+	if trauma <= 0.0:
+		return
+	var real_dt := delta / maxf(Engine.time_scale, 0.0001)
+	trauma = maxf(trauma - 1.6 * real_dt, 0.0)
+	_shake_t += real_dt * 30.0
+	var s := trauma * trauma
+	cam.offset = Vector2(6.0 * s * sin(_shake_t * 1.7), 4.0 * s * sin(_shake_t * 2.3)).round()
+	if trauma == 0.0:
+		cam.offset = Vector2.ZERO
+
 func _process(delta: float) -> void:
+	_update_shake(delta)
 	if dead:
 		sprite.rotation += delta * 12.0
 		return
@@ -139,6 +156,7 @@ func take_damage(amount: int, from: Vector2) -> void:
 	knock = away.normalized() * 220.0
 	invuln = 1.0
 	Sfx.play("hurt")
+	Game.feedback("medium")
 	if Game.hp <= 0:
 		dead = true
 		sword.visible = false

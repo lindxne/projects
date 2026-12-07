@@ -15,6 +15,25 @@ var collected := {}
 var opened := {}
 var args := {}
 var _input_block_until := 0
+var _hit_stop_id := 0
+
+const FEEDBACK := {"small": [0.15, 0.0], "medium": [0.4, 0.05], "large": [0.8, 0.12]}
+
+## Juice for one impact: camera shake (trauma) plus a short real-time hit-stop.
+func feedback(tier: String) -> void:
+	var f: Array = FEEDBACK[tier]
+	if main and main.world and main.world.player:
+		main.world.player.add_trauma(f[0])
+	if f[1] > 0.0:
+		hit_stop(f[1])
+
+func hit_stop(duration: float, slow := 0.05) -> void:
+	_hit_stop_id += 1
+	var my_id := _hit_stop_id
+	Engine.time_scale = slow
+	await get_tree().create_timer(duration, true, false, true).timeout
+	if my_id == _hit_stop_id:
+		Engine.time_scale = 1.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -25,6 +44,8 @@ func _ready() -> void:
 	_setup_input()
 
 func reset() -> void:
+	_hit_stop_id += 1
+	Engine.time_scale = 1.0
 	max_hp = 6
 	hp = 6
 	coins = 0

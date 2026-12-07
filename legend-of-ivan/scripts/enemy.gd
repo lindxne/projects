@@ -98,8 +98,19 @@ func hurt(dmg: int, from: Vector2) -> void:
 	invuln = 0.3
 	knock = (position - from).normalized() * 230.0
 	Sfx.play("hit")
+	Game.feedback("medium")
+	_pop()
 	if hp <= 0:
 		die()
+
+var _pop_tw: Tween
+
+func _pop() -> void:
+	if _pop_tw:
+		_pop_tw.kill()
+	sprite.scale = Vector2(1.3, 0.7)
+	_pop_tw = create_tween()
+	_pop_tw.tween_property(sprite, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func die() -> void:
 	world.spawn_puff(position + Vector2(0, -4))
