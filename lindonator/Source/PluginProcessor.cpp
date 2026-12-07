@@ -268,7 +268,7 @@ bool LindonatorProcessor::saveUserPreset (const juce::File& file)
 {
     auto state = apvts.copyState();
     state.removeChild (state.getChildWithName ("LOOK"), nullptr);
-    state.setProperty ("schema", 2, nullptr);
+    state.setProperty ("schema", 3, nullptr);
     auto l = look;
     l.active = true;
     l.name = file.getFileNameWithoutExtension();
@@ -306,7 +306,7 @@ const juce::String LindonatorProcessor::getProgramName (int index) { return lnd:
 void LindonatorProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
-    state.setProperty ("schema", 2, nullptr);
+    state.setProperty ("schema", 3, nullptr);
     state.setProperty ("program", currentProgram, nullptr);
     state.setProperty ("userPreset", userPresetName, nullptr);
     state.removeChild (state.getChildWithName ("LOOK"), nullptr);
@@ -329,7 +329,11 @@ void LindonatorProcessor::setStateInformation (const void* data, int sizeInBytes
                 if (param.isValid())
                     param.setProperty ("value", remap[juce::jlimit (0, 7, (int) param.getProperty ("value"))], nullptr);
             }
-            currentProgram = juce::jlimit (0, getNumPrograms() - 1, (int) tree.getProperty ("program", 0));
+            int program = (int) tree.getProperty ("program", 0);
+            // schema 2 had 7 states: its named presets started at 1 + 7 * 5
+            if ((int) tree.getProperty ("schema", 1) == 2 && program >= 1 + 7 * lnd::numStages)
+                program += (lnd::numStates - 7) * lnd::numStages;
+            currentProgram = juce::jlimit (0, getNumPrograms() - 1, program);
             userPresetName = tree.getProperty ("userPreset", "").toString();
             look = lnd::Look::fromTree (tree.getChildWithName ("LOOK"));
             tree.removeChild (tree.getChildWithName ("LOOK"), nullptr);
