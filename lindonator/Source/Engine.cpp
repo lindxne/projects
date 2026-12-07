@@ -344,7 +344,8 @@ void Engine::processSub (float* l, float* r, int n)
         const float prob = cur[Stutter];
         const double grid = juce::jlimit (1.0, 8.0, (double) tgt[StutGrid]);
         const int lineSize = stutLine[0].size();
-        sliceLen = juce::jlimit (64, lineSize / 2, (int) (60.0 / bpmNow / grid * sr));
+        if (! repeating && stutEnv <= 0.0f) // a running slice keeps the length it was captured with
+            sliceLen = juce::jlimit (64, lineSize / 2, (int) (60.0 / bpmNow / grid * sr));
         const float envStep = 1.0f / (0.004f * fs);
         for (int i = 0; i < n; ++i)
         {
