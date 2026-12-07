@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Titan_One } from "next/font/google";
+import { Inter, Montserrat } from "next/font/google";
 import "./globals.css";
 
 const body = Inter({
@@ -15,9 +15,9 @@ const display = Inter({
   display: "swap",
 });
 
-const logo = Titan_One({
+const logo = Montserrat({
   subsets: ["latin"],
-  weight: "400",
+  weight: "800",
   variable: "--font-logo",
   display: "swap",
 });
