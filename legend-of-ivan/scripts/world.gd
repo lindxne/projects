@@ -399,7 +399,16 @@ func on_boss_defeated(pos: Vector2) -> void:
 	for pr in projectiles.duplicate():
 		pr.destroy()
 	spawn_pickup("container", pos, false)
-	get_tree().create_timer(3.5).timeout.connect(func(): Game.main.victory())
+	after(3.5, func(): Game.main.victory())
+
+## Timer owned by this world: it pauses with the world and dies with it.
+func after(sec: float, cb: Callable) -> void:
+	var t := Timer.new()
+	t.one_shot = true
+	t.wait_time = sec
+	t.timeout.connect(cb)
+	add_child(t)
+	t.start()
 
 # ---------------------------------------------------------------- loop
 

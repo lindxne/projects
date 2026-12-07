@@ -115,7 +115,7 @@ func _update_swing(delta: float) -> void:
 		sword.visible = false
 
 func take_damage(amount: int, from: Vector2) -> void:
-	if invuln > 0.0 or dead:
+	if invuln > 0.0 or dead or Game.boss_defeated:
 		return
 	Game.hp = maxi(Game.hp - amount, 0)
 	var away := position - from
@@ -129,4 +129,4 @@ func take_damage(amount: int, from: Vector2) -> void:
 		sword.visible = false
 		sprite.visible = true
 		Sfx.stop_music()
-		get_tree().create_timer(1.2).timeout.connect(func(): Game.main.game_over())
+		world.after(1.2, func(): Game.main.game_over())
