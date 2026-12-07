@@ -300,7 +300,11 @@ def main():
     house_d = ndimage.distance_transform_edt(np.array(grid.g, dtype=np.uint8) != BUILDING)
     for pts, tags in ways.values():
         if tags.get("barrier") in ("fence", "wall"):
-            for i, (x, y) in enumerate(Grid.cells_on(pts)):
+            cells = []
+            for c in Grid.cells_on(pts):
+                if not cells or cells[-1] != c:
+                    cells.append(c)
+            for i, (x, y) in enumerate(cells):
                 if 0 <= x < W and 0 <= y < H and house_d[y, x] <= 6 and i % 14 not in (6, 7) and grid.get(x, y) in (GRASS, FLOWERS, FIELD, SAND):
                     grid.set(x, y, FENCE)
 
