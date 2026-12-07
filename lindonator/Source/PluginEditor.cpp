@@ -1476,7 +1476,7 @@ void MainView::mouseUp (const juce::MouseEvent& ev)
         menu.addSeparator();
         menu.addSubMenu ("States x Dose", states);
         menu.addItem (1, "Clean", true, prog == 0);
-        constexpr int userBase = 100000, saveId = 200000;
+        static constexpr int userBase = 100000, saveId = 200000;
         const auto files = LindonatorProcessor::userPresetFiles();
         menu.addSeparator();
         menu.addSectionHeader ("MY PRESETS");
