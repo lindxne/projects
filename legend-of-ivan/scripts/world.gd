@@ -213,7 +213,51 @@ func cell_of(pos: Vector2) -> Vector2i:
 
 # ---------------------------------------------------------------- tiles
 
+func _load_meta() -> void:
+	var path := "res://maps/%s.json" % map_name
+	if FileAccess.file_exists(path):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if data is Dictionary:
+			meta = data
+
+## Each house gets one roof colour; big buildings and the ones OSM tags as blocks get a flat roof.
+func _compute_roofs() -> void:
+	_load_meta()
+	roof_style.resize(w * h)
+	roof_style.fill(0)
+	var flat_seeds := {}
+	for c in meta.get("flat_roofs", []):
+		flat_seeds[int(c[1]) * w + int(c[0])] = true
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	for i in w * h:
+		if seen[i] or not _is_house(i % w, i / w):
+			continue
+		var comp := PackedInt32Array([i])
+		seen[i] = 1
+		var j := 0
+		var flat := false
+		while j < comp.size():
+			var c := comp[j]
+			j += 1
+			flat = flat or flat_seeds.has(c)
+			var cx := c % w
+			var cy := c / w
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx: int = cx + d.x
+				var ny: int = cy + d.y
+				if _is_house(nx, ny) and not seen[ny * w + nx]:
+					seen[ny * w + nx] = 1
+					comp.append(ny * w + nx)
+		var style := FLAT
+		if not flat and comp.size() < 14:
+			var r := absi(i * 2654435761) % 100
+			style = 0 if r < 34 else 1 if r < 54 else 2 if r < 74 else 3 if r < 87 else 4
+		for c in comp:
+			roof_style[c] = style
+
 func _build_tilemap() -> void:
+	_compute_roofs()
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(T, T)
 	var src := TileSetAtlasSource.new()
@@ -273,15 +317,22 @@ func _visual(x: int, y: int) -> Vector2i:
 		MapPalette.TREE: return Art.tile("tree", _mask(x, y, MapPalette.TREE))
 		MapPalette.BUILDING:
 			var below := _k(x, y + 1)
+			var style: int = roof_style[y * w + x] if roof_style.size() == w * h else 0
 			if below == MapPalette.BUILDING or below == MapPalette.DOOR:
-				return Art.tile("roof", _mask(x, y, MapPalette.BUILDING, MapPalette.DOOR))
+				return Art.tile(ROOFS[style], _mask(x, y, MapPalette.BUILDING, MapPalette.DOOR))
 			var open := (~_mask(x, y, MapPalette.BUILDING, MapPalette.DOOR) >> 3 & 1) | (~_mask(x, y, MapPalette.BUILDING, MapPalette.DOOR) & 2)
+			if style == FLAT:
+				return Art.tile("pwall", open)
 			return Art.tile("wall", open | (4 if hsh % 3 == 0 else 0))
 		MapPalette.DOOR:
 			var m := _mask(x, y, MapPalette.BUILDING, MapPalette.DOOR)
 			return Art.tile("door", ((~m >> 3) & 1) | (~m & 2))
 		MapPalette.BRIDGE: return Art.tile("bridge")
-		MapPalette.FENCE: return Art.tile("fence")
+		MapPalette.FENCE:
+			var fm := _mask(x, y, MapPalette.FENCE, MapPalette.BUILDING)
+			var vertical := (fm & 5) != 0 and (fm & 10) == 0
+			var colour := absi(((x >> 3) * 7919) ^ ((y >> 3) * 104729)) % 2
+			return Art.tile("fence", colour | (2 if vertical else 0))
 		MapPalette.RAIL: return Art.tile("rail")
 		MapPalette.ROCK: return Art.tile("rock")
 		MapPalette.DFLOOR: return Art.tile("dfloor")
@@ -461,6 +512,10 @@ func after(sec: float, cb: Callable) -> void:
 # ---------------------------------------------------------------- ambience
 
 var post: ShaderMaterial
+var meta := {}
+var roof_style := PackedByteArray()
+const ROOFS := ["roof", "roof_brown", "roof_grey", "roof_green", "roof_blue", "flat"]
+const FLAT := 5
 var _bird_t := 4.0
 
 func _spawn_ambience() -> void:
@@ -475,6 +530,7 @@ func _spawn_ambience() -> void:
 		var f := spawn_fx("butterfly", cell_center(Vector2i(i % w, i / w)) + Vector2(0, -6), rng.randf() < 0.5, 6)
 		f.t = rng.randf() * 3.0
 	_spawn_chimneys(rng)
+	_spawn_power()
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	var rect := ColorRect.new()
@@ -485,6 +541,39 @@ func _spawn_ambience() -> void:
 	rect.material = post
 	layer.add_child(rect)
 	add_child(layer)
+
+## Utility poles and sagging wires along the OSM power lines.
+func _spawn_power() -> void:
+	for line in meta.get("power", []):
+		var tall: bool = line["kind"] == "line"
+		var tex: Texture2D = Art.pylon_tex if tall else Art.pole_tex
+		var tops := []
+		for c in line["pts"]:
+			var cell := Vector2i(int(c[0]), int(c[1]))
+			var base := cell_center(cell) + Vector2(0, 2)
+			tops.append(base + Vector2(0, -tex.get_height() + 3))
+			var k := kind_at(cell)
+			if k == MapPalette.WATER or k == MapPalette.BUILDING or k == MapPalette.DOOR:
+				continue
+			var s := Sprite2D.new()
+			s.texture = tex
+			s.centered = false
+			s.offset = Vector2(-tex.get_width() / 2, -tex.get_height())
+			s.position = base
+			entities.add_child(s)
+		for i in tops.size() - 1:
+			var a: Vector2 = tops[i]
+			var b: Vector2 = tops[i + 1]
+			var wire := Line2D.new()
+			wire.width = 1.0
+			wire.default_color = Color(0.12, 0.1, 0.12, 0.75)
+			wire.z_index = 4
+			var n := 12
+			var sag := clampf(a.distance_to(b) * 0.06, 2.0, 10.0)
+			for j in n + 1:
+				var u := j / float(n)
+				wire.add_point(a.lerp(b, u) + Vector2(0, sag * 4.0 * u * (1.0 - u)))
+			add_child(wire)
 
 func _is_house(x: int, y: int) -> bool:
 	var k := _k(x, y)
@@ -497,7 +586,7 @@ func _spawn_chimneys(rng: RandomNumberGenerator) -> void:
 		for x in range(1, w):
 			if not _is_house(x, y) or _is_house(x, y - 1) or not _is_house(x, y + 1) or _is_house(x - 1, y) and not _is_house(x - 1, y - 1):
 				continue
-			if _is_house(x - 1, y):
+			if _is_house(x - 1, y) or roof_style[y * w + x] == FLAT:
 				continue
 			var run := 0
 			while _is_house(x + run, y) and not _is_house(x + run, y - 1):

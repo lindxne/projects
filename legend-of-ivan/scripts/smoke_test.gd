@@ -53,6 +53,13 @@ func _run() -> void:
 	_check(w != null and w.player != null, "overworld loaded")
 	print("overworld %dx%d enemies=%d npcs=%d pickups=%d" % [w.w, w.h, w.enemies.size(), w.npcs.size(), w.pickups.size()])
 	await _shot("02_overworld")
+	if shots != "":
+		var home := w.player.position
+		w.player.position = w.cell_center(Vector2i(324, 158))
+		await _frames(40)
+		await _shot("02b_village")
+		w.player.position = home
+		await _frames(40)
 	# talk to old man
 	var old: NPC = null
 	for n in w.npcs:

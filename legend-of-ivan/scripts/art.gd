@@ -20,6 +20,8 @@ var coin_tex: ImageTexture
 var key_tex: ImageTexture
 var container_tex: ImageTexture
 var swing_arc: ImageTexture
+var pole_tex: ImageTexture
+var pylon_tex: ImageTexture
 var shadow_tex: ImageTexture
 
 var _img: Image
@@ -131,7 +133,8 @@ const TILE_DEFS := [
 	["grass", 4], ["grass_shadow", 1], ["flowers", 2],
 	["path", 16], ["road", 16], ["field", 16], ["sand", 16], ["water", 16], ["tree", 16],
 	["roof", 16], ["wall", 8], ["door", 4],
-	["bridge", 1], ["fence", 1], ["rail", 1], ["rock", 1],
+	["roof_brown", 16], ["roof_green", 16], ["roof_grey", 16], ["roof_blue", 16], ["flat", 16], ["pwall", 4],
+	["bridge", 1], ["fence", 4], ["rail", 1], ["rock", 1],
 	["dfloor", 1], ["dwall", 1], ["dwall_top", 1], ["locked", 1], ["cave", 1], ["exit", 1],
 ]
 var tile_base := {}
@@ -168,11 +171,14 @@ func _draw_tile(n: String, v: int) -> void:
 		"path", "road", "field", "sand": _lipped(n, v)
 		"water": _water(v)
 		"tree": _tree(v)
-		"roof": _roof(v)
+		"roof": _roof(v, ROOF_PALS["roof"])
+		"roof_brown", "roof_green", "roof_grey", "roof_blue": _roof(v, ROOF_PALS[n])
+		"flat": _flat(v)
+		"pwall": _pwall(v)
 		"wall": _wall(v)
 		"door": _door(v)
 		"bridge": _bridge()
-		"fence": _fence()
+		"fence": _fence(v)
 		"rail": _rail()
 		"rock": _rock()
 		"dfloor": _dfloor()
@@ -272,17 +278,17 @@ func _lipped(n: String, mask: int) -> void:
 			rim = Color8(168, 128, 80)
 			inner = Color8(210, 176, 114)
 		"road":
-			_fill(Color8(116, 112, 124))
-			for r in 4:
-				var off := (r % 2) * 2
-				for x in range(-4 + off, T, 4):
-					var y := r * 4
-					_rect(x, y, 3, 3, Color8(176, 172, 180))
-					_p(x, y, Color8(208, 204, 212))
-					_p(x + 1, y, Color8(208, 204, 212))
-					_p(x + 2, y + 2, Color8(144, 140, 152))
-			rim = Color8(84, 80, 92)
-			inner = Color8(132, 128, 140)
+			# asphalt with a light kerb, like the streets on the panoramas
+			_fill(Color8(112, 110, 122))
+			_speckle(Color8(98, 96, 108), 24)
+			_speckle(Color8(130, 128, 140), 12)
+			if _rng.randf() < 0.3:
+				var x := _rng.randi_range(2, 10)
+				var y := _rng.randi_range(2, 13)
+				for i in 4:
+					_p(x + i, y + (i % 2), Color8(84, 82, 94))
+			rim = Color8(92, 88, 100)
+			inner = Color8(196, 192, 200)
 		"field":
 			_fill(Color8(232, 196, 80))
 			for x in range(0, T, 2):
@@ -427,28 +433,91 @@ const ROOF_DARK := Color8(160, 56, 44)
 const ROOF_HI := Color8(240, 148, 108)
 const OUTLINE := Color8(64, 28, 28)
 
-func _roof(mask: int) -> void:
-	_fill(ROOF)
+## Roof colours seen on Khatezhino satellite and street photos: red and brown metal tile,
+## green and blue profiled sheet, grey slate on the older houses.
+const ROOF_PALS := {
+	"roof": [ROOF, ROOF_DARK, ROOF_HI],
+	"roof_brown": [Color8(150, 92, 64), Color8(104, 60, 44), Color8(192, 136, 100)],
+	"roof_green": [Color8(72, 148, 104), Color8(44, 100, 72), Color8(128, 196, 148)],
+	"roof_grey": [Color8(160, 164, 168), Color8(112, 116, 124), Color8(204, 208, 210)],
+	"roof_blue": [Color8(76, 116, 188), Color8(48, 76, 136), Color8(132, 172, 228)],
+}
+
+func _roof(mask: int, pal: Array) -> void:
+	var base: Color = pal[0]
+	var dark: Color = pal[1]
+	var hi: Color = pal[2]
+	_fill(base)
 	for band in 4:
 		var y := band * 4
-		_rect(0, y + 3, T, 1, ROOF_DARK)
+		_rect(0, y + 3, T, 1, dark)
 		var off := (band % 2) * 4
 		for x in range(off, T, 8):
-			_rect(x, y, 1, 3, ROOF_DARK)
-			_rect(x + 1, y, 3, 1, ROOF_HI)
+			_rect(x, y, 1, 3, dark)
+			_rect(x + 1, y, 3, 1, hi)
 	if mask & 1 == 0:
 		_rect(0, 0, T, 1, OUTLINE)
-		_rect(0, 1, T, 2, ROOF_HI)
-		_rect(0, 3, T, 1, ROOF_DARK)
+		_rect(0, 1, T, 2, hi)
+		_rect(0, 3, T, 1, dark)
 	if mask & 8 == 0:
 		_rect(0, 0, 1, T, OUTLINE)
-		_rect(1, 0, 1, T, ROOF_HI)
+		_rect(1, 0, 1, T, hi)
 	if mask & 2 == 0:
 		_rect(T - 1, 0, 1, T, OUTLINE)
-		_rect(T - 2, 0, 1, T, ROOF_DARK)
+		_rect(T - 2, 0, 1, T, dark)
 	if mask & 4 == 0:
-		_rect(0, T - 2, T, 1, ROOF_DARK)
+		_rect(0, T - 2, T, 1, dark)
 		_rect(0, T - 1, T, 1, OUTLINE)
+
+## Flat bitumen roof of a panel block or warehouse, with a parapet and vents.
+func _flat(mask: int) -> void:
+	_fill(Color8(150, 150, 160))
+	_speckle(Color8(134, 134, 146), 16)
+	_speckle(Color8(166, 166, 176), 6)
+	_rect(0, 8, T, 1, Color8(130, 130, 142))
+	_rect(8, 0, 1, 8, Color8(130, 130, 142))
+	_rect(3, 9, 1, 7, Color8(130, 130, 142))
+	if _rng.randf() < 0.5:
+		var px := _rng.randi_range(2, 9)
+		var py := _rng.randi_range(2, 10)
+		_rect(px, py, 5, 3, Color8(124, 124, 136))
+		_rect(px + 1, py + 1, 3, 1, Color8(116, 116, 128))
+	if _rng.randf() < 0.4:
+		var x := _rng.randi_range(3, 9)
+		var y := _rng.randi_range(4, 9)
+		_rect(x, y, 4, 3, Color8(208, 208, 214))
+		_rect(x, y + 3, 4, 1, Color8(104, 104, 116))
+	var par := Color8(214, 214, 222)
+	var ol := Color8(56, 52, 64)
+	if mask & 1 == 0:
+		_rect(0, 0, T, 1, ol)
+		_rect(0, 1, T, 2, par)
+	if mask & 8 == 0:
+		_rect(0, 0, 1, T, ol)
+		_rect(1, 0, 2, T, par)
+	if mask & 2 == 0:
+		_rect(T - 1, 0, 1, T, ol)
+		_rect(T - 3, 0, 2, T, Color8(180, 180, 190))
+	if mask & 4 == 0:
+		_rect(0, T - 3, T, 2, Color8(112, 112, 124))
+		_rect(0, T - 1, T, 1, ol)
+
+## Ground floor of a panel block: two rows of windows over a grey plinth.
+func _pwall(open: int) -> void:
+	_fill(Color8(228, 224, 214))
+	_rect(0, 0, T, 1, Color8(56, 52, 64))
+	_rect(0, 7, T, 1, Color8(196, 190, 180))
+	for wy in [1, 8]:
+		for wx in [2, 9]:
+			_rect(wx, wy + 1, 5, 4, Color8(84, 80, 92))
+			_rect(wx + 1, wy + 2, 3, 2, Color8(108, 152, 204))
+			_p(wx + 1, wy + 2, Color8(196, 228, 252))
+	_rect(0, 14, T, 1, Color8(132, 128, 128))
+	_rect(0, 15, T, 1, Color8(80, 72, 72))
+	if open & 1:
+		_rect(0, 0, 1, T, Color8(56, 52, 64))
+	if open & 2:
+		_rect(T - 1, 0, 1, T, Color8(56, 52, 64))
 
 const WALL := Color8(246, 232, 192)
 const WALL_SHADE := Color8(214, 194, 150)
@@ -509,16 +578,26 @@ func _bridge() -> void:
 	_rect(0, 2, T, 1, Color8(60, 36, 20))
 	_rect(0, 13, T, 1, Color8(60, 36, 20))
 
-func _fence() -> void:
+## Profiled metal sheet fence: v & 1 = graphite instead of red-brown, v & 2 = runs north-south.
+func _fence(v: int) -> void:
 	_grass(0)
-	for y in [5, 10]:
-		_rect(0, y - 1, T, 1, Color8(72, 44, 24))
-		_rect(0, y, T, 2, Color8(176, 120, 64))
-		_rect(0, y + 2, T, 1, Color8(72, 44, 24))
-	for x in [2, 12]:
-		_rect(x - 1, 2, 4, 13, Color8(72, 44, 24))
-		_rect(x, 3, 2, 11, Color8(196, 140, 80))
-		_p(x, 3, Color8(232, 188, 128))
+	var pal := [Color8(64, 68, 76), Color8(40, 42, 50), Color8(104, 108, 118)] if v & 1 else [Color8(132, 52, 44), Color8(86, 30, 30), Color8(172, 84, 68)]
+	var ol := Color8(36, 24, 28)
+	if v & 2:
+		_rect(5, 0, 6, T, ol)
+		_rect(6, 0, 4, T, pal[0])
+		_rect(9, 0, 1, T, pal[1])
+		_rect(6, 0, 1, T, pal[2])
+		for y in range(1, T, 4):
+			_rect(6, y, 4, 1, pal[1])
+		_rect(11, 0, 1, T, G_DEEP)
+		return
+	_rect(0, 15, T, 1, G_DEEP)
+	_rect(0, 2, T, 13, ol)
+	for x in T:
+		var c: Color = pal[1] if x % 3 == 0 else (pal[2] if x % 3 == 1 else pal[0])
+		_rect(x, 3, 1, 11, c)
+	_rect(0, 3, T, 1, pal[2])
 
 func _rail() -> void:
 	_fill(Color8(172, 160, 144))
@@ -663,3 +742,28 @@ func _build_items() -> void:
 			if dx * dx + dy * dy <= 1.0:
 				sh.set_pixel(x, y, Color(0.05, 0.12, 0.05, 0.35))
 	shadow_tex = ImageTexture.create_from_image(sh)
+	pole_tex = _pole(false)
+	pylon_tex = _pole(true)
+
+## Utility pole (wooden, low-voltage lines) or a tall concrete one with three insulators.
+func _pole(tall: bool) -> ImageTexture:
+	var pw := 11 if tall else 9
+	var ph := 40 if tall else 30
+	var img := Image.create(pw, ph, false, Image.FORMAT_RGBA8)
+	var c := pw / 2
+	var wood := [Color8(150, 150, 156), Color8(104, 104, 112), Color8(196, 196, 202)] if tall else [Color8(140, 96, 56), Color8(92, 60, 36), Color8(180, 132, 84)]
+	var ol := Color8(40, 30, 30)
+	for y in range(3, ph):
+		img.set_pixel(c - 2, y, ol)
+		img.set_pixel(c - 1, y, wood[2])
+		img.set_pixel(c, y, wood[0])
+		img.set_pixel(c + 1, y, wood[1])
+		img.set_pixel(c + 2, y, ol)
+	for x in pw:
+		img.set_pixel(x, 4, ol)
+		img.set_pixel(x, 5, wood[1])
+		img.set_pixel(x, 6, ol)
+	for x in ([0, c, pw - 1] if tall else [0, pw - 1]):
+		img.set_pixel(x, 2, Color8(232, 240, 248))
+		img.set_pixel(x, 3, Color8(150, 180, 200))
+	return ImageTexture.create_from_image(img)

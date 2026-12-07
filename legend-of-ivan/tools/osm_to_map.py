@@ -70,6 +70,9 @@ NPCS = [
 ]
 
 
+FLAT_BUILDINGS = {"apartments", "warehouse", "industrial", "retail", "commercial", "kindergarten", "school", "garages", "fire_station"}
+
+
 def project(lat, lon):
     return ((lon - LON0) * MX, (LAT1 - lat) * MY)
 
@@ -172,6 +175,12 @@ class Grid:
 
     def line(self, pts, kind, width, over_water=None):
         """4-connected thick polyline."""
+        for x, y in self.cells_on(pts):
+            self._brush(x, y, kind, width, over_water)
+
+    @staticmethod
+    def cells_on(pts):
+        """4-connected cells along a polyline."""
         for a, b in zip(pts, pts[1:]):
             x0, y0 = project(*a)
             x1, y1 = project(*b)
@@ -180,7 +189,7 @@ class Grid:
             dx, dy = abs(xe - x), abs(ye - y)
             sx, sy = (1 if xe > x else -1), (1 if ye > y else -1)
             err = dx - dy
-            self._brush(x, y, kind, width, over_water)
+            yield x, y
             while (x, y) != (xe, ye):
                 if 2 * err > -dy and (x != xe):
                     err -= dy
@@ -188,7 +197,7 @@ class Grid:
                 else:
                     err += dx
                     y += sy
-                self._brush(x, y, kind, width, over_water)
+                yield x, y
 
     def _brush(self, x, y, kind, width, over_water):
         o = -(width // 2)
@@ -279,6 +288,13 @@ def main():
             hw = tags.get("highway")
             if hw in order and tags.get("area") != "yes":
                 grid.line(pts, ROAD if order is ROAD_WIDTH else PATH, order[hw], over_water=BRIDGE)
+
+    # yard fences (profiled sheet in real life) with a gate gap every 7 cells; never over roads or houses
+    for pts, tags in ways.values():
+        if tags.get("barrier") in ("fence", "wall"):
+            for i, (x, y) in enumerate(Grid.cells_on(pts)):
+                if i % 7 != 3 and grid.get(x, y) in (GRASS, FLOWERS, FIELD, SAND):
+                    grid.set(x, y, FENCE)
 
     # doors on the south side of bigger buildings
     for pts in buildings:
@@ -404,11 +420,33 @@ def main():
     counts["heart"] = place("heart", 30, lambda c: far_from_spawn(c, 10), 20)
     counts["coin"] = place("coin", 90, lambda c: far_from_spawn(c, 4), 8)
 
+    # flat-roofed blocks: apartments, warehouses, shops, schools, anything 3+ floors
+    flat = []
+    for pts, tags in ways.values():
+        b = tags.get("building")
+        if not b or len(pts) < 3:
+            continue
+        lv = tags.get("building:levels", "1")
+        if b in FLAT_BUILDINGS or (lv.isdigit() and int(lv) >= 3):
+            xy = [project(*ll) for ll in pts]
+            c = (int(sum(p[0] for p in xy) / len(xy)), int(sum(p[1] for p in xy) / len(xy)))
+            if grid.get(*c) in (BUILDING, DOOR):
+                flat.append(list(c))
+    power = []
+    for pts, tags in ways.values():
+        if tags.get("power") in ("line", "minor_line"):
+            cells = [[int(v) for v in project(*ll)] for ll in pts]
+            cells = [c for c in cells if 2 <= c[0] < W - 2 and 2 <= c[1] < H - 2]
+            if len(cells) >= 2:
+                power.append({"kind": tags["power"], "pts": cells})
+
     out.save(os.path.join(MAPS, "overworld.png"))
     meta = {
         "source": "OpenStreetMap contributors, ODbL",
         "meters_per_tile": METERS_PER_TILE,
         "npcs": npc_meta,
+        "flat_roofs": flat,
+        "power": power,
     }
     with open(os.path.join(MAPS, "overworld.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
