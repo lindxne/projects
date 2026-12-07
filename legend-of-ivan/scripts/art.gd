@@ -86,6 +86,20 @@ func _ready() -> void:
 	_build_tiles()
 	_build_characters()
 	_build_items()
+	_build_props()
+
+## Village props drawn with pxl (tools/props/props.px.js), keyed by sprite name.
+var props := {}
+
+func _build_props() -> void:
+	var tex := load("res://sprites/props.png") as Texture2D
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://sprites/props.json"))
+	for k in data["frames"]:
+		var f: Dictionary = data["frames"][k]["frame"]
+		var a := AtlasTexture.new()
+		a.atlas = tex
+		a.region = Rect2(f["x"], f["y"], f["w"], f["h"])
+		props[k] = a
 
 # ---------------------------------------------------------------- helpers
 
@@ -134,7 +148,7 @@ const TILE_DEFS := [
 	["path", 16], ["road", 16], ["field", 16], ["sand", 16], ["water", 16], ["tree", 16],
 	["roof", 16], ["wall", 8], ["door", 4],
 	["roof_brown", 16], ["roof_green", 16], ["roof_grey", 16], ["roof_blue", 16], ["flat", 16], ["pwall", 4],
-	["bridge", 1], ["fence", 4], ["rail", 1], ["rock", 1],
+	["bridge", 1], ["fence", 8], ["hedge", 16], ["rail", 1], ["rock", 1],
 	["dfloor", 1], ["dwall", 1], ["dwall_top", 1], ["locked", 1], ["cave", 1], ["exit", 1],
 ]
 var tile_base := {}
@@ -179,6 +193,7 @@ func _draw_tile(n: String, v: int) -> void:
 		"door": _door(v)
 		"bridge": _bridge()
 		"fence": _fence(v)
+		"hedge": _hedge(v)
 		"rail": _rail()
 		"rock": _rock()
 		"dfloor": _dfloor()
@@ -420,6 +435,48 @@ func _tree(mask: int) -> void:
 			col = LEAF_SHADE
 		_p(x, y, col)
 
+const HEDGE := [Color8(30, 76, 40), Color8(70, 150, 64), Color8(98, 180, 72), Color8(150, 214, 96), Color8(52, 118, 52)]
+const HEDGE_BLOOM := [Color8(255, 170, 200), Color8(255, 250, 236), Color8(255, 214, 90)]
+
+## Trimmed garden hedge; mask bits join it to neighbouring hedge cells.
+func _hedge(mask: int) -> void:
+	_grass(0)
+	var dirs := [Vector2(8, -2), Vector2(18, 8), Vector2(8, 16), Vector2(-2, 8)]
+	_shadow_ellipse(8, 13, 6 + (2 if mask & 10 else 0), 2)
+	var lobes := [Vector2(8, 7)]
+	for i in 4:
+		if mask & (1 << i):
+			lobes.append(dirs[i].lerp(Vector2(8, 7), 0.45))
+			lobes.append(dirs[i])
+	var leaf := {}
+	for y in T:
+		for x in T:
+			var q := Vector2(x + 0.5, y + 0.5)
+			for l in lobes:
+				if q.distance_to(l) <= 6.0:
+					leaf[Vector2i(x, y)] = l
+					break
+	for c: Vector2i in leaf:
+		var edge := false
+		for i in 4:
+			var d: Vector2i = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][i]
+			var nb: Vector2i = c + d
+			var inside := nb.x >= 0 and nb.y >= 0 and nb.x < T and nb.y < T
+			if (inside and not leaf.has(nb)) or (not inside and mask & (1 << i) == 0):
+				edge = true
+		var top: bool = c.y < 3 or not leaf.has(c + Vector2i(0, -2))
+		var col: Color = HEDGE[0] if edge else (HEDGE[3] if top else HEDGE[1])
+		if not edge and not top and (c.y > 9 or (c.x + c.y * 3) % 7 == 0):
+			col = HEDGE[4] if c.y > 9 else HEDGE[2]
+		_p(c.x, c.y, col)
+	if _rng.randf() < 0.6:
+		var b: Color = HEDGE_BLOOM[_rng.randi() % 3]
+		for k in 2:
+			var bx := _rng.randi_range(4, 11)
+			var by := _rng.randi_range(4, 8)
+			if leaf.has(Vector2i(bx, by)) and leaf.has(Vector2i(bx, by + 1)):
+				_p(bx, by, b)
+
 func _shadow_ellipse(cx: int, cy: int, rx: int, ry: int) -> void:
 	for y in range(cy - ry, cy + ry + 1):
 		for x in range(cx - rx, cx + rx + 1):
@@ -578,26 +635,36 @@ func _bridge() -> void:
 	_rect(0, 2, T, 1, Color8(60, 36, 20))
 	_rect(0, 13, T, 1, Color8(60, 36, 20))
 
-## Profiled metal sheet fence: v & 1 = graphite instead of red-brown, v & 2 = runs north-south.
+## Picket fence: v & 3 = paint (white, wood, blue, green), v & 4 = runs north-south.
+const FENCE_PALS := [
+	[Color8(240, 236, 224), Color8(190, 180, 168), Color8(255, 255, 250)],
+	[Color8(204, 146, 84), Color8(150, 96, 52), Color8(236, 188, 124)],
+	[Color8(128, 178, 228), Color8(80, 124, 180), Color8(184, 218, 244)],
+	[Color8(132, 196, 104), Color8(84, 140, 68), Color8(188, 228, 152)],
+]
+
 func _fence(v: int) -> void:
 	_grass(0)
-	var pal := [Color8(64, 68, 76), Color8(40, 42, 50), Color8(104, 108, 118)] if v & 1 else [Color8(132, 52, 44), Color8(86, 30, 30), Color8(172, 84, 68)]
-	var ol := Color8(36, 24, 28)
-	if v & 2:
-		_rect(5, 0, 6, T, ol)
-		_rect(6, 0, 4, T, pal[0])
-		_rect(9, 0, 1, T, pal[1])
-		_rect(6, 0, 1, T, pal[2])
+	var pal: Array = FENCE_PALS[v & 3]
+	var ol := Color8(60, 40, 36)
+	if v & 4:
+		_rect(10, 0, 1, T, G_DEEP)
+		_rect(7, 0, 2, T, pal[1])
 		for y in range(1, T, 4):
-			_rect(6, y, 4, 1, pal[1])
-		_rect(11, 0, 1, T, G_DEEP)
+			_rect(6, y - 1, 4, 4, ol)
+			_rect(7, y, 2, 2, pal[0])
+			_p(7, y, pal[2])
 		return
-	_rect(0, 15, T, 1, G_DEEP)
-	_rect(0, 2, T, 13, ol)
-	for x in T:
-		var c: Color = pal[1] if x % 3 == 0 else (pal[2] if x % 3 == 1 else pal[0])
-		_rect(x, 3, 1, 11, c)
-	_rect(0, 3, T, 1, pal[2])
+	_rect(0, 13, T, 2, G_DEEP)
+	for ry in [6, 10]:
+		_rect(0, ry - 1, T, 3, ol)
+		_rect(0, ry, T, 1, pal[1])
+	for px in range(0, T, 4):
+		_rect(px, 3, 3, 10, ol)
+		_p(px + 1, 2, ol)
+		_rect(px + 1, 3, 1, 9, pal[0])
+		_p(px + 1, 3, pal[2])
+		_p(px + 1, 11, pal[1])
 
 func _rail() -> void:
 	_fill(Color8(172, 160, 144))

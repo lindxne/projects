@@ -10,15 +10,19 @@ import os
 import random
 import xml.etree.ElementTree as ET
 
+import numpy as np
+from scipy import ndimage
+
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAPS = os.path.join(HERE, "..", "maps")
 OSM = os.path.join(HERE, "osm", "api.osm")
 
-METERS_PER_TILE = 8.0
-LON0, LON1 = 27.275, 27.345
-LAT0, LAT1 = 53.895, 53.926
+# 2 m per tile: Ivan is person-sized, a 10 m house is 5 tiles, a village street 3 tiles.
+METERS_PER_TILE = 2.0
+LON0, LON1 = 27.284, 27.322
+LAT0, LAT1 = 53.899, 53.919
 MX = 111320.0 * math.cos(math.radians((LAT0 + LAT1) / 2)) / METERS_PER_TILE
 MY = 110574.0 / METERS_PER_TILE
 W = int((LON1 - LON0) * MX)
@@ -39,10 +43,10 @@ SOLID = {BUILDING, WATER, TREE, FENCE, DOOR, ROCK}
 SPAWN_LL = (53.91255, 27.30786)  # сельсовет, ул. Центральная
 
 ROAD_WIDTH = {
-    "motorway": 4, "trunk": 4, "trunk_link": 2, "primary": 3, "secondary": 3, "secondary_link": 2,
-    "tertiary": 2, "unclassified": 2, "residential": 2, "living_street": 2, "road": 2,
+    "motorway": 8, "trunk": 7, "trunk_link": 3, "primary": 5, "secondary": 4, "secondary_link": 3,
+    "tertiary": 4, "unclassified": 3, "residential": 3, "living_street": 3, "road": 3,
 }
-PATH_WIDTH = {"service": 1, "track": 1, "path": 1, "footway": 1, "pedestrian": 2, "cycleway": 1, "steps": 1}
+PATH_WIDTH = {"service": 2, "track": 2, "path": 1, "footway": 1, "pedestrian": 3, "cycleway": 1, "steps": 1}
 
 # (lat, lon, name, lines)
 NPCS = [
@@ -227,7 +231,7 @@ def reachable(grid, start, extra_block=()):
     return seen
 
 
-def nearest(cells_set, x, y, max_r=40):
+def nearest(cells_set, x, y, max_r=160):
     for r in range(max_r):
         for dy in range(-r, r + 1):
             for dx in range(-r, r + 1):
@@ -264,7 +268,9 @@ def main():
     grid.fill_polys(areas[WATER], WATER, holes[WATER])
     for pts, tags in ways.values():
         ww = tags.get("waterway")
-        if ww in ("river", "stream", "canal"):
+        if ww == "river":
+            grid.line(pts, WATER, 5)
+        elif ww in ("stream", "canal"):
             grid.line(pts, WATER, 2)
         elif ww in ("drain", "ditch"):
             grid.line(pts, WATER, 1)
@@ -280,20 +286,22 @@ def main():
 
     for pts, tags in ways.values():
         if tags.get("railway") in ("rail", "light_rail") and tags.get("service") not in ("siding", "yard", "spur"):
-            grid.line(pts, RAIL, 2, over_water=BRIDGE)
+            grid.line(pts, RAIL, 3, over_water=BRIDGE)
         elif tags.get("railway") == "rail":
-            grid.line(pts, RAIL, 1, over_water=BRIDGE)
+            grid.line(pts, RAIL, 2, over_water=BRIDGE)
     for order in (PATH_WIDTH, ROAD_WIDTH):
         for pts, tags in ways.values():
             hw = tags.get("highway")
             if hw in order and tags.get("area") != "yes":
                 grid.line(pts, ROAD if order is ROAD_WIDTH else PATH, order[hw], over_water=BRIDGE)
 
-    # yard fences (profiled sheet in real life) with a gate gap every 7 cells; never over roads or houses
+    # yard fences with a 4 m gate every 28 m, only within 12 m of a house (the long
+    # garden-strip fences out in the fields are left out); never over roads or houses
+    house_d = ndimage.distance_transform_edt(np.array(grid.g, dtype=np.uint8) != BUILDING)
     for pts, tags in ways.values():
         if tags.get("barrier") in ("fence", "wall"):
             for i, (x, y) in enumerate(Grid.cells_on(pts)):
-                if i % 7 != 3 and grid.get(x, y) in (GRASS, FLOWERS, FIELD, SAND):
+                if 0 <= x < W and 0 <= y < H and house_d[y, x] <= 6 and i % 14 not in (6, 7) and grid.get(x, y) in (GRASS, FLOWERS, FIELD, SAND):
                     grid.set(x, y, FENCE)
 
     # doors on the south side of bigger buildings
@@ -301,7 +309,7 @@ def main():
         xy = [project(*ll) for ll in pts]
         x0, x1 = int(min(p[0] for p in xy)), int(max(p[0] for p in xy))
         y1 = int(max(p[1] for p in xy))
-        if x1 - x0 < 2:
+        if x1 - x0 < 3:
             continue
         xc = (x0 + x1) // 2
         for y in range(y1, y1 - 4, -1):
@@ -317,7 +325,7 @@ def main():
 
     sx, sy = (int(v) for v in project(*SPAWN_LL))
     reach0 = reachable(grid, (sx, sy)) if is_walk(grid.get(sx, sy)) else set()
-    if len(reach0) < 1000:
+    if len(reach0) < 4000:
         roads = {(x, y) for y in range(H) for x in range(W) if grid.g[y][x] == ROAD}
         sx, sy = nearest(roads, sx, sy)
         reach0 = reachable(grid, (sx, sy))
@@ -326,15 +334,15 @@ def main():
     # Boss clearing in the forest south-west of the village
     boss_c = pick_boss_spot(grid, spawn)
     bx, by = boss_c
-    R = 7
+    R = 12
     clearing = set()
-    for y in range(by - R - 3, by + R + 4):
-        for x in range(bx - R - 3, bx + R + 4):
+    for y in range(by - R - 5, by + R + 6):
+        for x in range(bx - R - 5, bx + R + 6):
             d = math.hypot(x - bx, y - by)
             if d <= R:
                 grid.set(x, y, FLOWERS if rnd.random() < 0.08 else GRASS)
                 clearing.add((x, y))
-            elif d <= R + 2.5:
+            elif d <= R + 4:
                 grid.set(x, y, TREE)
     reach_out = reachable(grid, spawn)
     # path from clearing towards the village until it meets reachable ground
@@ -343,13 +351,13 @@ def main():
     while True:
         x = int(round(bx + math.cos(ang) * t))
         y = int(round(by + math.sin(ang) * t))
-        if t > R + 3 and (x, y) in reach_out:
+        if t > R + 5 and (x, y) in reach_out:
             break
-        for c in ((x, y), (x + 1, y)):
+        for c in ((x, y), (x + 1, y), (x, y + 1)):
             if c not in clearing:
                 grid.set(c[0], c[1], PATH)
         t += 0.5
-        if t > 400:
+        if t > 1600:
             break
 
     reach = reachable(grid, spawn)
@@ -412,13 +420,13 @@ def main():
 
     walk_open = lambda c: grid.get(*c) in (GRASS, FIELD, FLOWERS, PATH, SAND)
     counts = {
-        "goblin": place("goblin", 45, lambda c: far_from_spawn(c, 40) and walk_open(c) and near_kind(c, {TREE}), 9),
-        "archer": place("archer", 30, lambda c: far_from_spawn(c, 45) and grid.get(*c) in (FIELD, PATH, SAND), 10),
-        "slime": place("slime", 70, lambda c: far_from_spawn(c, 14) and walk_open(c), 8),
+        "goblin": place("goblin", 90, lambda c: far_from_spawn(c, 140) and walk_open(c) and near_kind(c, {TREE}), 26),
+        "archer": place("archer", 60, lambda c: far_from_spawn(c, 160) and grid.get(*c) in (FIELD, PATH, SAND), 28),
+        "slime": place("slime", 150, lambda c: far_from_spawn(c, 45) and walk_open(c), 22),
     }
     placed.clear()
-    counts["heart"] = place("heart", 30, lambda c: far_from_spawn(c, 10), 20)
-    counts["coin"] = place("coin", 90, lambda c: far_from_spawn(c, 4), 8)
+    counts["heart"] = place("heart", 70, lambda c: far_from_spawn(c, 30), 50)
+    counts["coin"] = place("coin", 220, lambda c: far_from_spawn(c, 10), 20)
 
     # flat-roofed blocks: apartments, warehouses, shops, schools, anything 3+ floors
     flat = []
@@ -440,6 +448,8 @@ def main():
             if len(cells) >= 2:
                 power.append({"kind": tags["power"], "pts": cells})
 
+    props = place_props(grid, used | clearing)
+
     out.save(os.path.join(MAPS, "overworld.png"))
     meta = {
         "source": "OpenStreetMap contributors, ODbL",
@@ -447,21 +457,74 @@ def main():
         "npcs": npc_meta,
         "flat_roofs": flat,
         "power": power,
+        "props": props,
     }
     with open(os.path.join(MAPS, "overworld.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
-    print("map %dx%d spawn=%s boss=%s reachable=%d npcs=%d %s" % (W, H, spawn, boss_c, len(reach), len(npc_meta), counts))
+    pc = {}
+    for p in props:
+        pc[p[0]] = pc.get(p[0], 0) + 1
+    print("map %dx%d spawn=%s boss=%s reachable=%d npcs=%d %s props=%s" % (W, H, spawn, boss_c, len(reach), len(npc_meta), counts, pc))
+
+
+# minimum spacing (tiles) between two props of the same kind
+PROP_SPACING = {"apple_tree": 5, "birch": 6, "well": 40, "stork_nest": 180, "haystack": 14, "bench": 1}
+
+
+def place_props(grid, avoid):
+    """Fruit trees in the yards, birches along the streets, wells, stork nests, haystacks, benches by doors."""
+    rnd = random.Random(11)
+    G = np.array(grid.g, dtype=np.uint8)
+    house_d = ndimage.distance_transform_edt(~np.isin(G, (BUILDING, DOOR)))
+    road_d = ndimage.distance_transform_edt(G != ROAD)
+    near_block = ndimage.binary_dilation(np.isin(G, (ROAD, PATH, FENCE, BUILDING, DOOR, WATER, TREE, RAIL, BRIDGE, ROCK)))
+    foot = np.zeros(G.shape, bool)
+    occ = set()
+    props = []
+
+    def put(name, x, y):
+        s = PROP_SPACING[name]
+        key = (name, x // s, y // s)
+        if key in occ or (x, y) in avoid or foot[max(0, y - 1):y + 2, max(0, x - 1):x + 2].any():
+            return
+        occ.add(key)
+        foot[max(0, y - 1):y + 2, max(0, x - 1):x + 2] = True
+        props.append([name, x, y])
+
+    for y in range(2, H - 2):
+        for x in range(2, W - 2):
+            if G[y, x] == DOOR and G[y + 1, x] in (GRASS, PATH) and rnd.random() < 0.3 and G[y + 1, x + 2] == GRASS:
+                put("bench", x + 2, y + 1)
+    ys, xs = np.nonzero(np.isin(G, (GRASS, FLOWERS)) & ~near_block)
+    order = list(range(len(xs)))
+    rnd.shuffle(order)
+    for i in order:
+        x, y = int(xs[i]), int(ys[i])
+        hd, rd, v = house_d[y, x], road_d[y, x], rnd.random()
+        if 3 <= hd <= 8 and v < 0.0006:
+            put("stork_nest", x, y)
+        elif 3 <= hd <= 10 and v < 0.03:
+            put("apple_tree", x, y)
+        elif 2 <= rd <= 3 and hd > 2 and v < 0.03:
+            put("birch", x, y)
+        elif 2 <= hd <= 6 and v < 0.002:
+            put("well", x, y)
+    ys, xs = np.nonzero((G == FIELD) & ~near_block)
+    for i in range(len(xs)):
+        if rnd.random() < 0.002:
+            put("haystack", int(xs[i]), int(ys[i]))
+    return props
 
 
 def pick_boss_spot(grid, spawn):
     """Densest forest cell south-west of the spawn, not too far."""
     best, best_s = None, -1
-    for y in range(spawn[1], H - 14, 3):
-        for x in range(14, spawn[0], 3):
+    for y in range(spawn[1], H - 24, 8):
+        for x in range(24, spawn[0], 8):
             d = math.hypot(x - spawn[0], y - spawn[1])
-            if d < 60 or d > 220:
+            if d < 200 or d > 900:
                 continue
-            s = sum(1 for dy in range(-9, 10, 2) for dx in range(-9, 10, 2) if grid.get(x + dx, y + dy) == TREE)
+            s = sum(1 for dy in range(-20, 21, 5) for dx in range(-20, 21, 5) if grid.get(x + dx, y + dy) == TREE)
             if s > best_s:
                 best, best_s = (x, y), s
     return best

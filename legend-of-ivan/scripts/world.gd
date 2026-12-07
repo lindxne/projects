@@ -89,6 +89,7 @@ func setup(name_: String, from_dungeon: bool) -> void:
 	player.position = cell_center(start)
 	entities.add_child(player)
 	player.set_camera_limits(w * T, h * T)
+	_stream_tiles(-1)
 	var npc_i := 0
 	var npc_info := _load_npc_info(name_)
 	for m in markers:
@@ -228,6 +229,8 @@ func _compute_roofs() -> void:
 	var flat_seeds := {}
 	for c in meta.get("flat_roofs", []):
 		flat_seeds[int(c[1]) * w + int(c[0])] = true
+	var mpt: float = meta.get("meters_per_tile", 8.0)
+	var flat_cells := int(400.0 / (mpt * mpt)) + 1
 	var seen := PackedByteArray()
 	seen.resize(w * h)
 	for i in w * h:
@@ -250,7 +253,7 @@ func _compute_roofs() -> void:
 					seen[ny * w + nx] = 1
 					comp.append(ny * w + nx)
 		var style := FLAT
-		if not flat and comp.size() < 14:
+		if not flat and comp.size() < flat_cells:
 			var r := absi(i * 2654435761) % 100
 			style = 0 if r < 34 else 1 if r < 54 else 2 if r < 74 else 3 if r < 87 else 4
 		for c in comp:
@@ -269,9 +272,37 @@ func _build_tilemap() -> void:
 	tilemap = TileMapLayer.new()
 	tilemap.tile_set = ts
 	add_child(tilemap)
-	for y in h:
-		for x in w:
-			_paint(x, y)
+	_cw = ceili(w / float(CHUNK))
+	_painted.resize(_cw * ceili(h / float(CHUNK)))
+	_painted.fill(0)
+
+## The big map is painted lazily, chunk by chunk, around the player.
+func _stream_tiles(budget: int) -> void:
+	var c := cell_of(player.position) / CHUNK
+	for r in range(0, 3):
+		for cy in range(c.y - r, c.y + r + 1):
+			for cx in range(c.x - r, c.x + r + 1):
+				if maxi(absi(cx - c.x), absi(cy - c.y)) != r or cx < 0 or cy < 0 or cx >= _cw or cy * CHUNK >= h:
+					continue
+				var i := cy * _cw + cx
+				if _painted[i]:
+					continue
+				_painted[i] = 1
+				for y in range(cy * CHUNK, mini((cy + 1) * CHUNK, h)):
+					for x in range(cx * CHUNK, mini((cx + 1) * CHUNK, w)):
+						_paint(x, y)
+				budget -= 1
+				if budget == 0:
+					return
+
+func _run(x: int, y: int, dx: int, dy: int) -> int:
+	var n := 1
+	for s in [-1, 1]:
+		var i := 1
+		while i < 3 and _k(x + dx * i * s, y + dy * i * s) == MapPalette.FENCE:
+			n += 1
+			i += 1
+	return n
 
 func _k(x: int, y: int) -> int:
 	if x < 0 or y < 0 or x >= w or y >= h:
@@ -329,10 +360,14 @@ func _visual(x: int, y: int) -> Vector2i:
 			return Art.tile("door", ((~m >> 3) & 1) | (~m & 2))
 		MapPalette.BRIDGE: return Art.tile("bridge")
 		MapPalette.FENCE:
-			var fm := _mask(x, y, MapPalette.FENCE, MapPalette.BUILDING)
-			var vertical := (fm & 5) != 0 and (fm & 10) == 0
-			var colour := absi(((x >> 3) * 7919) ^ ((y >> 3) * 104729)) % 2
-			return Art.tile("fence", colour | (2 if vertical else 0))
+			# straight runs are picket fences, slanted and doubled OSM fences become hedges
+			var fm := _mask(x, y, MapPalette.FENCE)
+			var colour := absi(((x >> 4) * 7919) ^ ((y >> 4) * 104729)) % 4
+			if fm & 5 == 0 and _run(x, y, 1, 0) >= 3:
+				return Art.tile("fence", colour)
+			if fm & 10 == 0 and _run(x, y, 0, 1) >= 3:
+				return Art.tile("fence", colour | 4)
+			return Art.tile("hedge", fm)
 		MapPalette.RAIL: return Art.tile("rail")
 		MapPalette.ROCK: return Art.tile("rock")
 		MapPalette.DFLOOR: return Art.tile("dfloor")
@@ -514,6 +549,9 @@ func after(sec: float, cb: Callable) -> void:
 var post: ShaderMaterial
 var meta := {}
 var roof_style := PackedByteArray()
+const CHUNK := 32
+var _cw := 0
+var _painted := PackedByteArray()
 const ROOFS := ["roof", "roof_brown", "roof_grey", "roof_green", "roof_blue", "flat"]
 const FLAT := 5
 var _bird_t := 4.0
@@ -531,6 +569,7 @@ func _spawn_ambience() -> void:
 		f.t = rng.randf() * 3.0
 	_spawn_chimneys(rng)
 	_spawn_power()
+	_spawn_props()
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	var rect := ColorRect.new()
@@ -541,6 +580,18 @@ func _spawn_ambience() -> void:
 	rect.material = post
 	layer.add_child(rect)
 	add_child(layer)
+
+func _spawn_props() -> void:
+	for p in meta.get("props", []):
+		var tex: Texture2D = Art.props.get(p[0])
+		if tex == null:
+			continue
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.centered = false
+		s.offset = Vector2(-tex.get_width() / 2, -tex.get_height() + 2)
+		s.position = Vector2(int(p[1]) * T + T / 2, int(p[2]) * T + T - 2)
+		entities.add_child(s)
 
 ## Utility poles and sagging wires along the OSM power lines.
 func _spawn_power() -> void:
@@ -621,6 +672,8 @@ func _update_activation() -> void:
 		e.active = e.position.distance_squared_to(pp) < 300.0 * 300.0
 
 func _process(delta: float) -> void:
+	if player != null:
+		_stream_tiles(2)
 	if player == null or player.dead or _leaving:
 		return
 	_update_ambience(delta)
