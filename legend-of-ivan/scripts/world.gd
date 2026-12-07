@@ -474,6 +474,7 @@ func _spawn_ambience() -> void:
 		var i: int = flowers[rng.randi() % flowers.size()]
 		var f := spawn_fx("butterfly", cell_center(Vector2i(i % w, i / w)) + Vector2(0, -6), rng.randf() < 0.5, 6)
 		f.t = rng.randf() * 3.0
+	_spawn_chimneys(rng)
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	var rect := ColorRect.new()
@@ -484,6 +485,29 @@ func _spawn_ambience() -> void:
 	rect.material = post
 	layer.add_child(rect)
 	add_child(layer)
+
+func _is_house(x: int, y: int) -> bool:
+	var k := _k(x, y)
+	return k == MapPalette.BUILDING or k == MapPalette.DOOR
+
+## One smoking chimney on the top row of most roofs.
+func _spawn_chimneys(rng: RandomNumberGenerator) -> void:
+	var under := tilemap.get_index() + 1
+	for y in range(1, h - 1):
+		for x in range(1, w):
+			if not _is_house(x, y) or _is_house(x, y - 1) or not _is_house(x, y + 1) or _is_house(x - 1, y) and not _is_house(x - 1, y - 1):
+				continue
+			if _is_house(x - 1, y):
+				continue
+			var run := 0
+			while _is_house(x + run, y) and not _is_house(x + run, y - 1):
+				run += 1
+			if run < 2 or rng.randf() > 0.7:
+				continue
+			var cx := x + (run * 2) / 3
+			var f := spawn_fx("chimney", Vector2(cx * T + 8, y * T + 11), false, 0)
+			f.t = rng.randf() * 3.0
+			move_child(f, under)
 
 func _update_ambience(delta: float) -> void:
 	if post == null:

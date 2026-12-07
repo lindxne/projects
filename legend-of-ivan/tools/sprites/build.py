@@ -6,10 +6,13 @@ Outputs (1x masters) into ../../sprites/:
   villagers.png 16x24 cells, columns = 8 villagers + old man, rows = stand / breathe
   enemies.png   16x16 cells, rows slime/goblin/archer, 2 frames each
   boss.png      32x32 cells, 2 frames
-Run: python3 tools/sprites/build.py [--preview DIR]
+Each cell is drawn without an outline, then tools/sprites/codixel_pass.js (codixel, MIT) adds rim light
+and a selective outline: lit on the top-left edges, shade on the rest.
+Run: python3 tools/sprites/build.py [--preview DIR]   (needs node)
 """
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import json, os, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 from pixelstudio import Sprite
 from PIL import Image
 
@@ -93,7 +96,7 @@ def draw_down(s, p, f, back=False, old=False):
     swing = (ll - rl)
     torso_front(s, p, y, back, arm_l=-swing if not back else swing, arm_r=swing if not back else -swing)
     head_front(s, p, y, back, old)
-    s.outline(OUT, where="outside")
+    s.codixel = person_spec(p)
 
 
 def draw_side(s, p, f):
@@ -127,7 +130,7 @@ def draw_side(s, p, f):
     ax = 8 - stride // 2
     s.rect(ax, 13 + y, ax, 16 + y, sh[0])
     s.px(ax, 17 + y, SKIN[1])
-    s.outline(OUT, where="outside")
+    s.codixel = person_spec(p)
 
 
 def frame_sheet(cells, w, h):
@@ -140,10 +143,25 @@ def frame_sheet(cells, w, h):
     return sheet
 
 
+def person_spec(p):
+    return {"ramps": [p["hair"], p["shirt"], SKIN, p["pants"]], "lit": "#6a3a3a", "shade": OUT}
+
+
+def _rgb(c):
+    c = c.lstrip("#")
+    return [int(c[i:i + 2], 16) for i in (0, 2, 4)]
+
+
 def cell(w, h, fn, *a):
     s = Sprite(w, h)
     fn(s, *a)
-    return s.composite(1)
+    spec = s.codixel
+    spec = {"ramps": [[_rgb(c) for c in r] for r in spec["ramps"]], "lit": _rgb(spec["lit"]), "shade": _rgb(spec["shade"])}
+    with tempfile.TemporaryDirectory() as d:
+        raw, out = os.path.join(d, "raw.png"), os.path.join(d, "out.png")
+        s.composite(1).save(raw)
+        subprocess.run(["node", os.path.join(HERE, "codixel_pass.js"), raw, out, json.dumps(spec)], check=True)
+        return Image.open(out).convert("RGBA")
 
 
 def build_ivan():
@@ -187,7 +205,7 @@ def draw_slime(s, f):
     for ex in (6, 10):
         s.rect(ex, 8 + sq, ex, 10 + sq, OUT)
         s.px(ex, 8 + sq, "#ffffff")
-    s.outline("#123c22", where="outside")
+    s.codixel = {"ramps": [G], "lit": "#2c6a34", "shade": "#123c22"}
 
 
 def draw_goblin(s, f):
@@ -205,7 +223,7 @@ def draw_goblin(s, f):
         s.rect(ex, 6 + y, ex, 7 + y, "#e83030")
     s.rect(6, 9 + y, 9, 9 + y, OUT)
     s.px(7, 10 + y, "#ffffff"); s.px(9, 10 + y, "#ffffff")
-    s.outline("#24180c", where="outside")
+    s.codixel = {"ramps": [S, T], "lit": "#4a5a1c", "shade": "#24180c"}
 
 
 def draw_archer(s, f):
@@ -223,7 +241,7 @@ def draw_archer(s, f):
     # bow
     s.line(13, 4 + y, 14, 8 + y, "#8c5428"); s.line(14, 8 + y, 13, 12 + y, "#8c5428")
     s.line(13, 4 + y, 13, 12 + y, "#dcdce0")
-    s.outline("#24202c", where="outside")
+    s.codixel = {"ramps": [B], "lit": "#6a6474", "shade": "#24202c"}
 
 
 def build_enemies():
@@ -255,7 +273,7 @@ def draw_boss(s, f):
         s.px(sx, top, G[2])
     s.rect(15, top + 5, 16, top + 6, "#e02850")
     s.px(10, top + 5, G[2]); s.px(20, top + 5, "#40a0ff")
-    s.outline("#1c0c28", where="outside")
+    s.codixel = {"ramps": [P, G], "lit": "#5a2c7c", "shade": "#1c0c28"}
 
 
 def build_boss():

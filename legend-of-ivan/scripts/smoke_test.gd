@@ -102,6 +102,7 @@ func _run() -> void:
 	await tree.create_timer(0.8, true, false, true).timeout
 	_check(w.player.trauma == 0.0 and w.player.cam.offset == Vector2.ZERO, "shake decays to rest")
 	_check(w.cave_cell.x < 0, "no cave on the Khatezhino map")
+	_check(w.get_children().any(func(c): return c is Fx and c.info == Fx.sheet("chimney")), "chimneys smoke on the roofs")
 	var named := 0
 	for n in w.npcs:
 		if not n.is_old_man and not n.speaker in World.NPC_NAMES:

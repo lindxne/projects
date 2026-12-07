@@ -1,0 +1,268 @@
+{
+ "frames": [
+  {
+   "filename": "chimney 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 1",
+   "frame": {
+    "x": 40,
+    "y": 0,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 2",
+   "frame": {
+    "x": 80,
+    "y": 0,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 3",
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 4",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 5",
+   "frame": {
+    "x": 200,
+    "y": 0,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 6",
+   "frame": {
+    "x": 0,
+    "y": 48,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 7",
+   "frame": {
+    "x": 40,
+    "y": 48,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 8",
+   "frame": {
+    "x": 80,
+    "y": 48,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 9",
+   "frame": {
+    "x": 120,
+    "y": 48,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 10",
+   "frame": {
+    "x": 160,
+    "y": 48,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 11",
+   "frame": {
+    "x": 200,
+    "y": 48,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 12",
+   "frame": {
+    "x": 0,
+    "y": 96,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 13",
+   "frame": {
+    "x": 40,
+    "y": 96,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 14",
+   "frame": {
+    "x": 80,
+    "y": 96,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 15",
+   "frame": {
+    "x": 120,
+    "y": 96,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 16",
+   "frame": {
+    "x": 160,
+    "y": 96,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 17",
+   "frame": {
+    "x": 200,
+    "y": 96,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 18",
+   "frame": {
+    "x": 0,
+    "y": 144,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 19",
+   "frame": {
+    "x": 40,
+    "y": 144,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 20",
+   "frame": {
+    "x": 80,
+    "y": 144,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 21",
+   "frame": {
+    "x": 120,
+    "y": 144,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 22",
+   "frame": {
+    "x": 160,
+    "y": 144,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  },
+  {
+   "filename": "chimney 23",
+   "frame": {
+    "x": 200,
+    "y": 144,
+    "w": 40,
+    "h": 48
+   },
+   "duration": 125
+  }
+ ],
+ "meta": {
+  "app": "codixel",
+  "image": "chimney.png",
+  "size": {
+   "w": 240,
+   "h": 192
+  },
+  "pixelfx": {
+   "id": "codixel/chimney",
+   "name": "Chimney",
+   "fps": 8,
+   "loop": true,
+   "frames": 24,
+   "frameSize": [
+    40,
+    48
+   ],
+   "pivot": [
+    20,
+    47
+   ],
+   "columns": 6
+  }
+ }
+}
