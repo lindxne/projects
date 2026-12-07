@@ -1,0 +1,439 @@
+class_name World
+extends Node2D
+## Builds a level from a PNG (one pixel = one tile) and runs it.
+
+const T := 16
+
+const NPC_NAMES := ["Тётя Галя", "Дядя Коля", "Сосед Витя", "Бабушка Нина", "Продавщица Люда", "Серёга с района", "Почтальон Петрович", "Кот Барсик"]
+const NPC_LINES := [
+	["Иван, ты опять без шапки? Мама будет ругаться!", "И слизней этих по огороду развелось..."],
+	["Маршрутка опять не пришла.", "Говорят, её съел Король Слизней. Я не удивлён."],
+	["Слышал? В старой пещере за городом поселилось что-то большое.", "По ночам оттуда булькает."],
+	["Внучек, покушай перед подвигом!", "...Ладно, держи хотя бы совет: скелеты стреляют, держись от них сбоку."],
+	["Хлеба нет. Молока нет. Слизни всё съели.", "Принеси хоть монет, что ли."],
+	["Э, слышь, Иван, есть чё?", "Ладно, иди, герой. Только Короля этого завали."],
+	["Вам письмо! От кого? Без подписи. Пахнет слизью.", "В подземелье ищи ключ — дверь к боссу заперта."],
+	["Мяу.", "(Кажется, он хочет, чтобы ты спас город.)"],
+]
+
+var map_name := ""
+var w := 0
+var h := 0
+var kinds := PackedByteArray()
+var tilemap: TileMapLayer
+var entities: Node2D
+var player: Player
+var enemies: Array = []
+var npcs: Array = []
+var pickups: Array = []
+var projectiles: Array = []
+var boss: Boss = null
+var cave_cell := Vector2i(-1, -1)
+var trigger_cooldown := 0.6
+var _activate_t := 0.0
+var _locked_msg_t := 0.0
+var _leaving := false
+
+func setup(name_: String, from_dungeon: bool) -> void:
+	map_name = name_
+	Game.current_map = name_
+	var tex := load("res://maps/%s.png" % name_) as Texture2D
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	w = img.get_width()
+	h = img.get_height()
+	var data := img.get_data()
+	kinds.resize(w * h)
+	var cache := {}
+	var markers: Array = []
+	var spawn := Vector2i(-1, -1)
+	var base_kind := MapPalette.DFLOOR if name_ == "dungeon" else MapPalette.GRASS
+	for i in w * h:
+		var rgb := (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2]
+		var v: int
+		if cache.has(rgb):
+			v = cache[rgb]
+		else:
+			v = MapPalette.lookup(rgb)
+			cache[rgb] = v
+		if v >= MapPalette.MARKER_BASE:
+			var cell := Vector2i(i % w, i / w)
+			if v - MapPalette.MARKER_BASE == MapPalette.M_SPAWN:
+				spawn = cell
+			else:
+				markers.append([cell, v - MapPalette.MARKER_BASE])
+			kinds[i] = 255
+		else:
+			kinds[i] = v
+			if v == MapPalette.CAVE and cave_cell.x < 0:
+				cave_cell = Vector2i(i % w, i / w)
+			if v == MapPalette.LOCKED and Game.opened.has("%s:%d" % [name_, i]):
+				kinds[i] = MapPalette.DFLOOR
+	for i in w * h:
+		if kinds[i] == 255:
+			kinds[i] = _neighbor_floor(i % w, i / w, base_kind)
+	_build_tilemap()
+	entities = Node2D.new()
+	entities.y_sort_enabled = true
+	add_child(entities)
+	player = Player.new()
+	player.world = self
+	var start := spawn
+	if from_dungeon and cave_cell.x >= 0:
+		start = cave_cell + Vector2i(0, 1)
+	if start.x < 0:
+		start = Vector2i(w / 2, h / 2)
+	start = _nearest_walkable(start)
+	player.position = cell_center(start)
+	entities.add_child(player)
+	player.set_camera_limits(w * T, h * T)
+	var npc_i := 0
+	for m in markers:
+		var cell: Vector2i = m[0]
+		var pos := cell_center(cell)
+		match m[1]:
+			MapPalette.M_SLIME: spawn_enemy("slime", pos)
+			MapPalette.M_GOBLIN: spawn_enemy("goblin", pos)
+			MapPalette.M_ARCHER: spawn_enemy("archer", pos)
+			MapPalette.M_BOSS:
+				if not Game.boss_defeated:
+					boss = Boss.new()
+					boss.world = self
+					boss.position = pos
+					boss.arena = room_rect(cell)
+					entities.add_child(boss)
+			MapPalette.M_HEART, MapPalette.M_COIN, MapPalette.M_KEY:
+				var id := "%s:%d,%d" % [name_, cell.x, cell.y]
+				if not Game.collected.has(id):
+					var kind_name: String = {MapPalette.M_HEART: "heart", MapPalette.M_COIN: "coin", MapPalette.M_KEY: "key"}[m[1]]
+					var pk := spawn_pickup(kind_name, pos, false)
+					pk.save_id = id
+			MapPalette.M_NPC:
+				var n := _add_npc(pos)
+				n.speaker = NPC_NAMES[npc_i % NPC_NAMES.size()]
+				n.lines = NPC_LINES[npc_i % NPC_LINES.size()]
+				n.texture = Art.npc_textures[npc_i % Art.npc_textures.size()]
+				npc_i += 1
+			MapPalette.M_OLDMAN:
+				var o := _add_npc(pos)
+				o.speaker = "Старик"
+				o.is_old_man = true
+				o.texture = Art.old_man_texture
+	for n in npcs:
+		entities.add_child(n)
+	Sfx.play_music("dungeon" if name_ == "dungeon" else "overworld")
+	_update_activation()
+
+func _add_npc(pos: Vector2) -> NPC:
+	var n := NPC.new()
+	n.world = self
+	n.position = pos
+	npcs.append(n)
+	return n
+
+func _neighbor_floor(x: int, y: int, fallback: int) -> int:
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var nx: int = x + d.x
+		var ny: int = y + d.y
+		if nx >= 0 and ny >= 0 and nx < w and ny < h:
+			var k := kinds[ny * w + nx]
+			if k != 255 and not MapPalette.is_solid(k) and k != MapPalette.CAVE and k != MapPalette.EXIT:
+				return k
+	return fallback
+
+func _nearest_walkable(c: Vector2i) -> Vector2i:
+	for r in range(0, 12):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var t := c + Vector2i(dx, dy)
+				var k := kind_at(t)
+				if not MapPalette.is_solid(k) and k != MapPalette.CAVE and k != MapPalette.EXIT:
+					return t
+	return c
+
+func cell_center(c: Vector2i) -> Vector2:
+	return Vector2(c.x * T + T / 2, c.y * T + T / 2 + 3)
+
+func kind_at(c: Vector2i) -> int:
+	if c.x < 0 or c.y < 0 or c.x >= w or c.y >= h:
+		return MapPalette.ROCK
+	return kinds[c.y * w + c.x]
+
+func _span(c: Vector2i) -> Vector2i:
+	if MapPalette.is_solid(kind_at(c)):
+		return Vector2i(c.x, c.x - 1)
+	var a := c.x
+	var b := c.x
+	while a > 0 and not MapPalette.is_solid(kind_at(Vector2i(a - 1, c.y))):
+		a -= 1
+	while b < w - 1 and not MapPalette.is_solid(kind_at(Vector2i(b + 1, c.y))):
+		b += 1
+	return Vector2i(a, b)
+
+## Pixel rect of the room around cell c: rows stay in the room while they are at least 6 tiles wide.
+func room_rect(c: Vector2i) -> Rect2:
+	var s := _span(c)
+	var x0 := s.x
+	var x1 := s.y
+	var y0 := c.y
+	var y1 := c.y
+	for dir in [-1, 1]:
+		var y: int = c.y + dir
+		while y >= 0 and y < h:
+			var sp := _span(Vector2i(c.x, y))
+			if sp.y - sp.x + 1 < 6:
+				break
+			x0 = mini(x0, sp.x)
+			x1 = maxi(x1, sp.y)
+			y0 = mini(y0, y)
+			y1 = maxi(y1, y)
+			y += dir
+	return Rect2(x0 * T, y0 * T, (x1 - x0 + 1) * T, (y1 - y0 + 1) * T)
+
+func cell_of(pos: Vector2) -> Vector2i:
+	return Vector2i(floori(pos.x / T), floori(pos.y / T))
+
+# ---------------------------------------------------------------- tiles
+
+func _build_tilemap() -> void:
+	var ts := TileSet.new()
+	ts.tile_size = Vector2i(T, T)
+	var src := TileSetAtlasSource.new()
+	src.texture = Art.tiles_texture
+	src.texture_region_size = Vector2i(T, T)
+	ts.add_source(src, 0)
+	for v in MapPalette.V_COUNT:
+		src.create_tile(Vector2i(v % Art.ATLAS_COLS, v / Art.ATLAS_COLS))
+	tilemap = TileMapLayer.new()
+	tilemap.tile_set = ts
+	add_child(tilemap)
+	for y in h:
+		for x in w:
+			_paint(x, y)
+
+func _visual(x: int, y: int) -> int:
+	var k := kinds[y * w + x]
+	match k:
+		MapPalette.GRASS:
+			var hsh := (x * 73856093) ^ (y * 19349663)
+			return MapPalette.V_GRASS2 if absi(hsh) % 7 == 0 else MapPalette.V_GRASS
+		MapPalette.ROAD: return MapPalette.V_ROAD
+		MapPalette.PATH: return MapPalette.V_PATH
+		MapPalette.BUILDING:
+			var below := kind_at(Vector2i(x, y + 1))
+			return MapPalette.V_ROOF if below == MapPalette.BUILDING or below == MapPalette.DOOR else MapPalette.V_WALL
+		MapPalette.WATER:
+			return MapPalette.V_WATER_EDGE if kind_at(Vector2i(x, y - 1)) != MapPalette.WATER and y > 0 else MapPalette.V_WATER
+		MapPalette.TREE: return MapPalette.V_TREE
+		MapPalette.FIELD: return MapPalette.V_FIELD
+		MapPalette.SAND: return MapPalette.V_SAND
+		MapPalette.BRIDGE: return MapPalette.V_BRIDGE
+		MapPalette.FENCE: return MapPalette.V_FENCE
+		MapPalette.DOOR: return MapPalette.V_DOOR
+		MapPalette.FLOWERS: return MapPalette.V_FLOWERS
+		MapPalette.RAIL: return MapPalette.V_RAIL
+		MapPalette.ROCK: return MapPalette.V_ROCK
+		MapPalette.DFLOOR: return MapPalette.V_DFLOOR
+		MapPalette.DWALL:
+			var b := kind_at(Vector2i(x, y + 1))
+			return MapPalette.V_DWALL if b != MapPalette.DWALL and b != MapPalette.ROCK else MapPalette.V_DWALL_TOP
+		MapPalette.LOCKED: return MapPalette.V_LOCKED
+		MapPalette.CAVE: return MapPalette.V_CAVE
+		MapPalette.EXIT: return MapPalette.V_EXIT
+	return MapPalette.V_GRASS
+
+func _paint(x: int, y: int) -> void:
+	var v := _visual(x, y)
+	tilemap.set_cell(Vector2i(x, y), 0, Vector2i(v % Art.ATLAS_COLS, v / Art.ATLAS_COLS))
+
+# ---------------------------------------------------------------- collision
+
+func rect_solid(r: Rect2, projectile := false) -> bool:
+	var x0 := floori(r.position.x / T)
+	var x1 := floori((r.end.x - 0.01) / T)
+	var y0 := floori(r.position.y / T)
+	var y1 := floori((r.end.y - 0.01) / T)
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var k := kind_at(Vector2i(x, y))
+			if projectile and (k == MapPalette.WATER or k == MapPalette.FENCE):
+				continue
+			if MapPalette.is_solid(k):
+				return true
+	return false
+
+func rect_blocked(r: Rect2, who: Node) -> bool:
+	if rect_solid(r):
+		return true
+	if who is Enemy or who is Boss:
+		var k := kind_at(cell_of(r.get_center()))
+		if k == MapPalette.CAVE or k == MapPalette.EXIT:
+			return true
+	for n in npcs:
+		if n != who and n.feet_rect().intersects(r):
+			return true
+	return false
+
+# ---------------------------------------------------------------- spawning
+
+func spawn_enemy(kind: String, pos: Vector2) -> Enemy:
+	var e := Enemy.new()
+	e.setup(kind)
+	e.world = self
+	e.position = pos
+	enemies.append(e)
+	entities.add_child(e)
+	return e
+
+func spawn_pickup(kind: String, pos: Vector2, temporary: bool) -> Pickup:
+	var p := Pickup.new()
+	p.world = self
+	p.kind = kind
+	p.temporary = temporary
+	p.position = pos
+	pickups.append(p)
+	entities.add_child(p)
+	return p
+
+func spawn_projectile(pos: Vector2, vel: Vector2, kind: String, dmg: int) -> void:
+	var pr := Projectile.new()
+	pr.world = self
+	pr.position = pos
+	pr.vel = vel
+	pr.kind = kind
+	pr.damage = dmg
+	projectiles.append(pr)
+	entities.add_child(pr)
+
+func spawn_puff(pos: Vector2) -> void:
+	var s := Sprite2D.new()
+	s.set_script(preload("res://scripts/puff.gd"))
+	s.position = pos
+	s.z_index = 5
+	add_child(s)
+
+# ---------------------------------------------------------------- interaction
+
+func sword_hit(r: Rect2, pl: Player) -> void:
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and not pl.swing_hits.has(e.get_instance_id()) and e.hurt_rect().intersects(r):
+			pl.swing_hits[e.get_instance_id()] = true
+			e.hurt(1, pl.position)
+	if boss and is_instance_valid(boss) and not pl.swing_hits.has(boss.get_instance_id()) and boss.hurt_rect().intersects(r):
+		pl.swing_hits[boss.get_instance_id()] = true
+		boss.hurt(1, pl.position)
+	for pr in projectiles.duplicate():
+		if is_instance_valid(pr) and pr.rect().intersects(r):
+			pr.destroy()
+
+func try_interact(pl: Player) -> void:
+	var probe := pl.position + pl.facing * 12.0
+	var best: NPC = null
+	var bd := 18.0
+	for n in npcs:
+		var d: float = n.position.distance_to(probe)
+		if d < bd:
+			best = n
+			bd = d
+	if best == null:
+		return
+	var dlg = Game.main.dialog
+	if best.is_old_man:
+		if not Game.has_sword:
+			dlg.open("Старик", [
+				"Иван! Наконец-то ты проснулся.",
+				"Пока ты спал, Король Слизней занял старое подземелье за городом.",
+				"Его слизни уже лезут на наши улицы!",
+				"Опасно идти одному! Возьми это.",
+			], func():
+				Game.has_sword = true
+				Sfx.play("item")
+				Game.message("Получен МЕЧ!  Атака: J / Пробел"))
+		else:
+			dlg.open("Старик", [
+				"Вход в подземелье — тёмная пещера в скалах за городом.",
+				"Дверь к Королю заперта. Ключ спрятан где-то внутри.",
+			])
+	else:
+		dlg.open(best.speaker, best.lines)
+
+func _unlock(start: Vector2i) -> void:
+	var queue: Array = [start]
+	var seen := {}
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		if seen.has(c) or kind_at(c) != MapPalette.LOCKED:
+			continue
+		seen[c] = true
+		var i := c.y * w + c.x
+		kinds[i] = MapPalette.DFLOOR
+		Game.opened["%s:%d" % [map_name, i]] = true
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			queue.append(c + d)
+	for c in seen:
+		for dy in range(-1, 2):
+			var cc: Vector2i = c + Vector2i(0, dy)
+			if cc.y >= 0 and cc.y < h:
+				_paint(cc.x, cc.y)
+
+func _check_locked() -> void:
+	var r := player.feet_rect().grow(3.0)
+	for y in range(floori(r.position.y / T), floori(r.end.y / T) + 1):
+		for x in range(floori(r.position.x / T), floori(r.end.x / T) + 1):
+			var c := Vector2i(x, y)
+			if kind_at(c) == MapPalette.LOCKED:
+				if Game.keys > 0:
+					Game.keys -= 1
+					_unlock(c)
+					Sfx.play("door")
+					Game.message("Дверь открыта!")
+				elif _locked_msg_t <= 0.0:
+					_locked_msg_t = 2.5
+					Game.message("Заперто. Нужен ключ.")
+				return
+
+func on_boss_defeated(pos: Vector2) -> void:
+	Game.message("Король Слизней повержен!")
+	for pr in projectiles.duplicate():
+		pr.destroy()
+	spawn_pickup("container", pos, false)
+	get_tree().create_timer(3.5).timeout.connect(func(): Game.main.victory())
+
+# ---------------------------------------------------------------- loop
+
+func _update_activation() -> void:
+	if player == null:
+		return
+	var pp := player.position
+	for e in enemies:
+		e.active = e.position.distance_squared_to(pp) < 300.0 * 300.0
+
+func _process(delta: float) -> void:
+	if player == null or player.dead or _leaving:
+		return
+	_activate_t -= delta
+	if _activate_t <= 0.0:
+		_activate_t = 0.25
+		_update_activation()
+	_locked_msg_t -= delta
+	_check_locked()
+	trigger_cooldown -= delta
+	if trigger_cooldown > 0.0:
+		return
+	var k := kind_at(cell_of(player.position))
+	if k == MapPalette.CAVE:
+		if Game.has_sword:
+			_leave("dungeon", false)
+		else:
+			trigger_cooldown = 1.0
+			player.knock = Vector2(0, 160)
+			Game.message("Без меча туда лучше не соваться...")
+	elif k == MapPalette.EXIT:
+		_leave("overworld", true)
+
+func _leave(target: String, from_dungeon: bool) -> void:
+	_leaving = true
+	Sfx.play("warp")
+	Game.main.call_deferred("enter_world", target, from_dungeon)
