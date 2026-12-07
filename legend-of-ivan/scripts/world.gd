@@ -222,6 +222,11 @@ func _load_meta() -> void:
 		var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if data is Dictionary:
 			meta = data
+	# houses and props are placed for the generated PNG; a hand-made map of another size gets none
+	var size: Array = meta.get("size", [])
+	if size.size() != 2 or int(size[0]) != w or int(size[1]) != h:
+		for key in ["houses", "gardens", "props", "flat_roofs", "power"]:
+			meta.erase(key)
 
 ## Each house gets one roof colour; big buildings and the ones OSM tags as blocks get a flat roof.
 func _compute_roofs() -> void:
