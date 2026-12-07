@@ -177,7 +177,7 @@ def split_buildings(ways, rels):
         if dims[1] > dims[0]:
             a += math.pi / 2
         horiz = abs(math.cos(a)) >= abs(math.sin(a))
-        rects.append((ctr, max(dims), min(dims), horiz, is_flat(tags) or ar >= 100, ar))
+        rects.append((ctr, max(dims), min(dims), horiz, is_flat(tags) or ar >= 100, ar, pts))
     rects.sort(key=lambda b: -b[5])
     return rects, polys
 
@@ -186,7 +186,7 @@ def place_houses(grid, rects, rnd):
     """[x0, y0, w, h, shed, flat, door_x] for each rectangle that fits with a free cell around it."""
     free = (GRASS, FLOWERS, FIELD, SAND, TREE)
     houses = []
-    for ctr, L, S, horiz, flat, ar in rects:
+    for ctr, L, S, horiz, flat, ar, pts in rects:
         shed = ar < 14
         lo = 2 if shed else 3
         wl, ws = max(lo + (0 if shed else 1), int(round(L))), max(lo, int(round(S)))
@@ -198,6 +198,10 @@ def place_houses(grid, rects, rnd):
                     grid.get(x, y) in free for y in range(y0 - 1, y0 + hh + 1) for x in range(x0 - 1, x0 + ww + 1)):
                 break
         else:
+            # no room for a clean box: keep the real footprint on whatever ground is free
+            for x, y in polygon_cells(pts):
+                if grid.get(x, y) in free:
+                    grid.set(x, y, BUILDING)
             continue
         for y in range(y0, y0 + hh):
             for x in range(x0, x0 + ww):
@@ -207,6 +211,15 @@ def place_houses(grid, rects, rnd):
             door = x0 + ww // 2 if flat or ww < 4 else x0 + 1 + rnd.randrange(ww - 2)
         houses.append([x0, y0, ww, hh, int(shed), int(flat), door])
     return houses
+
+
+def polygon_cells(pts):
+    xy = [project(*ll) for ll in pts]
+    bx, by = int(min(p[0] for p in xy)), int(min(p[1] for p in xy))
+    mask = Image.new("L", (int(max(p[0] for p in xy)) - bx + 2, int(max(p[1] for p in xy)) - by + 2), 0)
+    ImageDraw.Draw(mask).polygon([(x - bx, y - by) for x, y in xy], fill=1)
+    ys, xs = np.nonzero(np.array(mask))
+    return [(int(x) + bx, int(y) + by) for x, y in zip(xs, ys)]
 
 
 def door_path(grid, x, y, reach=30):
@@ -580,6 +593,7 @@ def main():
     meta = {
         "source": "OpenStreetMap contributors, ODbL",
         "meters_per_tile": METERS_PER_TILE,
+        "size": [W, H],
         "npcs": npc_meta,
         "flat_roofs": flat,
         "power": power,
