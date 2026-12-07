@@ -3,6 +3,7 @@ extends Sprite2D
 ## Plays a pixelfx sprite sheet (fx/<name>.png + .json, built by tools/fx/build.sh).
 
 static var _cache := {}
+static var _premult: CanvasItemMaterial
 
 var info: Dictionary
 var t := 0.0
@@ -21,7 +22,11 @@ static func sheet(fx_name: String) -> Dictionary:
 	return _cache[fx_name]
 
 static func make(fx_name: String, flip := false) -> Fx:
+	if _premult == null:
+		_premult = CanvasItemMaterial.new()
+		_premult.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
 	var f := Fx.new()
+	f.material = _premult  # pixelfx sheets are exported premultiplied
 	f.info = sheet(fx_name)
 	f.texture = f.info["tex"]
 	f.hframes = f.info["cols"]
