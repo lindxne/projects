@@ -311,15 +311,18 @@
   background: rgb(var(--player-fg) / 0.2);
 }
 
-/* Produce-van lettering: flat green, wide and heavy. */
+/* Produce-van lettering: heavy green letters with an outer yellow outline. */
 .logo-mark {
   display: inline-flex;
   font-family: var(--font-logo), "Arial Black", sans-serif;
   font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: #3f8f3a;
+  color: #2f9a3a;
+  -webkit-text-stroke: 0.16em #f6c200;
+  paint-order: stroke fill;
+  padding: 0.08em 0.1em;
 }
 
 .logo-word {

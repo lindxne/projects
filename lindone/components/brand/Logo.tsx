@@ -2,7 +2,7 @@ import { cx } from "@/lib/utils/format";
 
 const LETTERS = "lindone".split("");
 
-/** Produce-van "lindone" wordmark: heavy, wide, flat green letters. */
+/** Produce-van "lindone" wordmark: heavy green letters with an outer yellow outline. */
 export function Logo({ className, animate = false }: { className?: string; animate?: boolean }) {
   return (
     <span role="img" aria-label="lindone" className={cx("logo-mark", animate && "logo-pop", className)}>
