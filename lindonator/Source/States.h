@@ -25,7 +25,7 @@ constexpr int numStages = 5;
 struct StateInfo
 {
     const char* name;      // masked short name shown after "LINDONED"
-    const char* subtitle;  // Russian
+    const char* subtitle;
     juce::uint32 colour;
     float defaultTuningHz; // used by tuning "Auto"
     const char* stages[numStages];

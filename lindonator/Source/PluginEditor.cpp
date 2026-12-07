@@ -1151,14 +1151,11 @@ void MainView::paintStates (juce::Graphics& g)
             g.drawRoundedRectangle (thumb, 9.0f, 2.0f);
         }
 
-        drawText (g, s < 0 ? juce::String::fromUTF8 (u8"без пресета") : juce::String::fromUTF8 (stateInfo (s).subtitle),
+        drawText (g, s < 0 ? juce::String ("no preset") : juce::String (stateInfo (s).subtitle),
                   { r.getX() + 62.0f, r.getY() + 7.0f, 160.0f, 14.0f }, f.manropeBold, 10.5f, sel ? ink.withAlpha (0.75f) : sf.dim);
-        const auto& ts = themeFor (s);
         Word w;
-        w.face = s < 0 ? f.manropeBold : ts.title;
-        w.height = s < 0 ? 20.0f : 26.0f;
-        w.scaleX = ts.titleScaleX;
-        w.skew = ts.titleSkew;
+        w.face = f.manropeBold;
+        w.height = 20.0f;
         w.fill = ink;
         w.just = juce::Justification::centredLeft;
         drawWord (g, s < 0 ? juce::String ("CLEAN") : juce::String (stateInfo (s).name), { r.getX() + 62.0f, r.getY() + 22.0f, 158.0f, 30.0f }, w);
@@ -1208,7 +1205,7 @@ void MainView::paintCentre (juce::Graphics& g)
     else if (origin)
         ;
     else if (vis == noState)
-        drawText (g, juce::String::fromUTF8 (u8"БЕЗ ПРЕСЕТА"), above, f.manropeBold, 11.0f, sf.dim, juce::Justification::centred, 0.3f);
+        drawText (g, juce::String ("NO PRESET"), above, f.manropeBold, 11.0f, sf.dim, juce::Justification::centred, 0.3f);
     else
     {
         const float h = vis == (int) State::Molly ? 20.0f : (vis == (int) State::Green ? 22.0f : 12.0f);
@@ -1243,7 +1240,7 @@ void MainView::paintCentre (juce::Graphics& g)
     bool modulesOn = false;
     for (float v : moduleLevels (proc.makeTarget()))
         modulesOn = modulesOn || v > 0.001f;
-    const auto text = stateIndex == noState && modulesOn ? juce::String::fromUTF8 (u8"Чистый звук + модули. Каждый модуль добавляет в стекло свой цвет.")
+    const auto text = stateIndex == noState && modulesOn ? juce::String ("Clean sound + modules. Every module pours its own colour into the glass.")
                                                          : stageDescription (stateIndex, d);
     g.drawFittedText (text, desc.toNearestInt(), juce::Justification::centred, 3, 1.0f);
 
@@ -1259,7 +1256,7 @@ void MainView::paintCentre (juce::Graphics& g)
     }
     const bool chopOn = chopAmount.getValue() > 0.0;
     drawText (g, "CHOP", { 316, 622, 80, 16 }, f.manropeBold, 11.0f, cs.text, juce::Justification::centredLeft, 0.2f);
-    drawText (g, chopOn ? juce::String::fromUTF8 (u8"нарезка включена") : juce::String::fromUTF8 (u8"выкл. — крути AMOUNT"), { 370, 622, 166, 16 },
+    drawText (g, chopOn ? juce::String ("slicing on") : juce::String ("off - turn AMOUNT"), { 370, 622, 166, 16 },
               f.manrope, 10.5f, chopOn ? cs.accent.withAlpha (0.95f) : cs.dim, juce::Justification::centredLeft);
     const float rad = juce::jmin (th.radius, 9.0f);
     for (int i = 0; i < 4; ++i)
@@ -1270,7 +1267,7 @@ void MainView::paintCentre (juce::Graphics& g)
         g.fillRoundedRectangle (r, rad);
         drawText (g, chopRateChoices()[i], r, f.manropeBold, 12.0f, on ? cs.onAccent : cs.text, juce::Justification::centred);
     }
-    drawText (g, juce::String::fromUTF8 (u8"сетка по темпу проекта"), { 316, 690, 220, 16 }, f.manrope, 10.5f, cs.dim, juce::Justification::centredLeft);
+    drawText (g, juce::String ("grid follows project tempo"), { 316, 690, 220, 16 }, f.manrope, 10.5f, cs.dim, juce::Justification::centredLeft);
     const std::pair<const char*, juce::Slider*> knobs[] = { { "AMOUNT", &chopAmount }, { "REPEAT", &chopRepeat }, { "REVERSE", &chopReverse } };
     for (auto [label, s] : knobs)
     {
@@ -1334,7 +1331,7 @@ void MainView::paintControls (juce::Graphics& g)
     g.setColour (sf.text.withAlpha (0.06f));
     g.fillRoundedRectangle (card, juce::jmin (th.radius, 12.0f));
     drawText (g, "SLOW", { 796, 642, 70, 16 }, f.manropeBold, 11.0f, sf.text, juce::Justification::centredLeft, 0.2f);
-    drawText (g, juce::String::fromUTF8 (u8"тон вниз,\nкак плёнка"), { 796, 662, 76, 30 }, f.manrope, 10.0f, sf.dim, juce::Justification::topLeft);
+    drawText (g, juce::String ("pitch down\nlike tape"), { 796, 662, 76, 30 }, f.manrope, 10.0f, sf.dim, juce::Justification::topLeft);
     const std::pair<const char*, juce::Slider*> knobs[] = { { "SPEED", &slowSpeed }, { "WARP", &slowWarp } };
     for (auto [label, s] : knobs)
     {
@@ -1491,7 +1488,7 @@ void MainView::mouseUp (const juce::MouseEvent& ev)
         menu.addSectionHeader ("MY PRESETS");
         for (int i = 0; i < files.size(); ++i)
             menu.addItem (userBase + i, files[i].getFileNameWithoutExtension(), true, proc.userPresetName == files[i].getFileNameWithoutExtension());
-        menu.addItem (saveId, juce::String::fromUTF8 (u8"Сохранить как свой пресет…"));
+        menu.addItem (saveId, juce::String ("Save as my preset..."));
         juce::Component::SafePointer<MainView> safe (this);
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (presetButton (1).toNearestInt())),
                             [safe, files] (int result)
@@ -1626,7 +1623,7 @@ void LookEditor::paint (juce::Graphics& g)
     g.setColour (Colour (0x33ffffff));
     g.drawRoundedRectangle (r.reduced (0.5f), 14.0f, 1.0f);
     const auto dim = Colour (0xa6ffffff);
-    drawText (g, juce::String::fromUTF8 (u8"СВОЙ ПРЕСЕТ: ЗВУК + ВИД"), { 16, 12, 220, 16 }, f.manropeBold, 10.5f, juce::Colours::white, juce::Justification::centredLeft, 0.1f);
+    drawText (g, juce::String ("MY PRESET: SOUND + LOOK"), { 16, 12, 220, 16 }, f.manropeBold, 10.5f, juce::Colours::white, juce::Justification::centredLeft, 0.1f);
     const Colour cur[] = { look.a, look.b, look.accent };
     for (int slot = 0; slot < 3; ++slot)
     {
@@ -1656,7 +1653,7 @@ void LookEditor::paint (juce::Graphics& g)
         drawText (g, Fonts::lookFontName (i), b.reduced (4.0f, 0.0f), Fonts::lookFont (i), 15.0f, on ? juce::Colours::black : juce::Colours::white,
                   juce::Justification::centred);
     }
-    drawText (g, juce::String::fromUTF8 (u8"Фон рисуется кодом вживую. Файл: Документы/Lindonator/Presets"), { 16, 576, 220, 26 }, f.manrope, 9.0f, dim,
+    drawText (g, juce::String ("Rendered live in code. Saved to Documents/Lindonator/Presets"), { 16, 576, 220, 26 }, f.manrope, 9.0f, dim,
               juce::Justification::centredLeft);
 }
 

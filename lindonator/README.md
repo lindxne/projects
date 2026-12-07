@@ -20,7 +20,8 @@ Before a state is picked the plugin is a clean grey glass panel and audio passes
 | Lindoned sped up | night light streaks + grain, yellow italic | up to +4 st nightcore, brighter, tighter | 444 Hz |
 
 ## Controls
-- **STATE** — Clean + 9 states on the left.
+- **STATE** — Clean + 9 states on the left (one font in the list; the whole UI is in English).
+- **Installer** — Lindonator-Setup.exe asks for a language: English, Russian, Ukrainian, German, French, Spanish, Portuguese (BR), Italian, Polish, Turkish, Dutch, Czech, Japanese.
 - **PRESETS** — browser in the header (arrows / click for the list): named presets such as Lindoned Signature, Rewind Ritual, Houston Screw, Chopped Not Slopped, Glitch Prayer, Tape Slowed. A `*` means the preset was edited.
 - **CHOP** — tempo-synced slice repeats on top of any state (or Clean): grid 1/4–1/32, AMOUNT (probability), REPEAT (plays per slice), REVERSE (chance a slice plays backwards).
 - **SLOW** — SPEED 0–50 % lowers pitch like a slowed-down tape (top end follows), WARP adds wow/drift. Real-time effects can't lengthen the track; lower the project tempo for true slowed timing.
