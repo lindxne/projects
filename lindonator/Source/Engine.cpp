@@ -347,6 +347,8 @@ void Engine::processSub (float* l, float* r, int n)
         if (! repeating && stutEnv <= 0.0f) // a running slice keeps the length it was captured with
             sliceLen = juce::jlimit (64, lineSize / 2, (int) (60.0 / bpmNow / grid * sr));
         const float envStep = 1.0f / (0.004f * fs);
+        if (prob <= 0.001f)
+            repeating = false; // switched off: fade back to live audio now
         for (int i = 0; i < n; ++i)
         {
             stutLine[0].push (l[i]);
