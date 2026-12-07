@@ -64,6 +64,7 @@ func _setup_input() -> void:
 	_add_action("attack", [KEY_J, KEY_SPACE, KEY_Z], [JOY_BUTTON_A], [])
 	_add_action("interact", [KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_K], [JOY_BUTTON_X, JOY_BUTTON_Y], [])
 	_add_action("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [])
+	_add_action("ui_accept", [], [JOY_BUTTON_A], [])
 
 func _add_action(action: String, keys_list: Array, buttons: Array, axes: Array) -> void:
 	if not InputMap.has_action(action):
