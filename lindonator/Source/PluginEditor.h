@@ -131,7 +131,7 @@ private:
     int stateIndex = noState, tuningIndex = 0, chopRateIndex = 1, hoverRow = -1, hoverStage = -1, hoverTuning = -1, hoverChop = -1, hoverPreset = -1;
     float time = 0.0f, level = 0.0f;
     int vis = noState, dragBar = -1, hoverBar = -1;
-    float dragStart = 0.0f;
+    float dragValue = 0.0f, dragLastX = 0.0f;
     Theme lookTheme;
     juce::Image lookImg;
     float lookImgTime = -1.0f;

@@ -1384,7 +1384,8 @@ void MainView::mouseDown (const juce::MouseEvent& ev)
         {
             auto* prm = proc.apvts.getParameter (moduleParamIds[i]);
             dragBar = i;
-            dragStart = prm->convertFrom0to1 (prm->getValue());
+            dragValue = prm->convertFrom0to1 (prm->getValue());
+            dragLastX = ev.position.x;
             prm->beginChangeGesture();
         }
 }
@@ -1395,8 +1396,9 @@ void MainView::mouseDrag (const juce::MouseEvent& ev)
         return;
     auto* prm = proc.apvts.getParameter (moduleParamIds[dragBar]);
     const float sens = ev.mods.isShiftDown() ? 0.15f : 0.9f;
-    const float v = juce::jlimit (-100.0f, 100.0f, dragStart + (float) ev.getDistanceFromDragStartX() * sens);
-    prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+    dragValue = juce::jlimit (-100.0f, 100.0f, dragValue + (ev.position.x - dragLastX) * sens);
+    dragLastX = ev.position.x;
+    prm->setValueNotifyingHost (prm->convertTo0to1 (dragValue));
     repaint();
 }
 
