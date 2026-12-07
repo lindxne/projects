@@ -54,7 +54,8 @@ static func lookup(rgb: int) -> int:
 	var best_d := 1 << 30
 	for key in COLORS:
 		var k: int = key
-		if COLORS[key] >= MARKER_BASE:
+		var kind: int = COLORS[key]
+		if kind >= MARKER_BASE or kind == CAVE or kind == EXIT or kind == LOCKED:
 			continue
 		var dr := r - ((k >> 16) & 255)
 		var dg := g - ((k >> 8) & 255)
