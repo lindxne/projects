@@ -116,6 +116,7 @@ func hurt(dmg: int, from: Vector2) -> void:
 	knock = (position - from).normalized() * 80.0
 	Sfx.play("hit")
 	Game.feedback("large" if hp <= dmg else "medium")
+	world.spawn_fx("hit_spark", position + Vector2(0, -6), (position - from).x < 0.0)
 	if hp <= 0:
 		die()
 
@@ -124,7 +125,8 @@ func die() -> void:
 	Game.boss_defeated = true
 	Sfx.stop_music()
 	Sfx.play("boss_die")
-	for i in 10:
-		world.spawn_puff(position + Vector2(randf_range(-16, 16), randf_range(-26, 2)))
+	world.spawn_fx("boss_boom", position + Vector2(0, -12), false, 8)
+	for i in 4:
+		world.spawn_fx("poof", position + Vector2(randf_range(-20, 20), randf_range(-8, 8)), i % 2 == 0)
 	world.on_boss_defeated(position)
 	queue_free()

@@ -52,6 +52,7 @@ func collect() -> void:
 			Game.hp = Game.max_hp
 			Sfx.play("item")
 			Game.message("Новое сердце! Жизни восстановлены.")
+	world.spawn_fx("heart_burst" if kind in ["heart", "container"] else "coin_burst", position + Vector2(0, 8))
 	if save_id != "":
 		Game.collected[save_id] = true
 	world.pickups.erase(self)

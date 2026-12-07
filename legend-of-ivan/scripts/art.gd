@@ -19,7 +19,6 @@ var heart_empty: ImageTexture
 var coin_tex: ImageTexture
 var key_tex: ImageTexture
 var container_tex: ImageTexture
-var puff_frames: Array = []
 var swing_arc: ImageTexture
 var shadow_tex: ImageTexture
 
@@ -664,12 +663,3 @@ func _build_items() -> void:
 			if dx * dx + dy * dy <= 1.0:
 				sh.set_pixel(x, y, Color(0.05, 0.12, 0.05, 0.35))
 	shadow_tex = ImageTexture.create_from_image(sh)
-	for i in 4:
-		var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
-		var r := 2.0 + i * 2.0
-		for y in 16:
-			for x in 16:
-				var d := Vector2(x + 0.5 - 8.0, y + 0.5 - 8.0).length()
-				if d <= r and d >= r - 2.0:
-					img.set_pixel(x, y, Color(1, 1, 1, 1.0 - i * 0.2))
-		puff_frames.append(ImageTexture.create_from_image(img))

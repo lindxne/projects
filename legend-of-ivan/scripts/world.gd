@@ -125,6 +125,8 @@ func setup(name_: String, from_dungeon: bool) -> void:
 				o.texture = Art.old_man_texture
 	for n in npcs:
 		entities.add_child(n)
+	if name_ == "overworld":
+		_spawn_ambience()
 	Sfx.play_music("dungeon" if name_ == "dungeon" else "overworld")
 	_update_activation()
 
@@ -353,12 +355,12 @@ func spawn_projectile(pos: Vector2, vel: Vector2, kind: String, dmg: int) -> voi
 	projectiles.append(pr)
 	entities.add_child(pr)
 
-func spawn_puff(pos: Vector2) -> void:
-	var s := Sprite2D.new()
-	s.set_script(preload("res://scripts/puff.gd"))
-	s.position = pos
-	s.z_index = 5
-	add_child(s)
+func spawn_fx(fx_name: String, pos: Vector2, flip := false, z := 5) -> Fx:
+	var f := Fx.make(fx_name, flip)
+	f.position = pos
+	f.z_index = z
+	add_child(f)
+	return f
 
 # ---------------------------------------------------------------- interaction
 
@@ -456,6 +458,46 @@ func after(sec: float, cb: Callable) -> void:
 	add_child(t)
 	t.start()
 
+# ---------------------------------------------------------------- ambience
+
+var post: ShaderMaterial
+var _bird_t := 4.0
+
+func _spawn_ambience() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var flowers := []
+	for i in w * h:
+		if kinds[i] == MapPalette.FLOWERS:
+			flowers.append(i)
+	for k in mini(70, flowers.size()):
+		var i: int = flowers[rng.randi() % flowers.size()]
+		var f := spawn_fx("butterfly", cell_center(Vector2i(i % w, i / w)) + Vector2(0, -6), rng.randf() < 0.5, 6)
+		f.t = rng.randf() * 3.0
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	post = ShaderMaterial.new()
+	post.shader = preload("res://scripts/post.gdshader")
+	rect.material = post
+	layer.add_child(rect)
+	add_child(layer)
+
+func _update_ambience(delta: float) -> void:
+	if post == null:
+		return
+	var c := player.cam.get_screen_center_position()
+	post.set_shader_parameter("cam_pos", c)
+	_bird_t -= delta
+	if _bird_t <= 0.0:
+		_bird_t = randf_range(5.0, 11.0)
+		var left := randf() < 0.5
+		var b := spawn_fx("bird", c + Vector2(-200.0 if left else 200.0, randf_range(-70.0, 20.0)), not left, 30)
+		b.vel = Vector2(70.0 if left else -70.0, randf_range(-8.0, 8.0))
+		b.life = 6.0
+
 # ---------------------------------------------------------------- loop
 
 func _update_activation() -> void:
@@ -468,6 +510,7 @@ func _update_activation() -> void:
 func _process(delta: float) -> void:
 	if player == null or player.dead or _leaving:
 		return
+	_update_ambience(delta)
 	_activate_t -= delta
 	if _activate_t <= 0.0:
 		_activate_t = 0.25

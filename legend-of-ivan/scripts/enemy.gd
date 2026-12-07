@@ -99,6 +99,7 @@ func hurt(dmg: int, from: Vector2) -> void:
 	knock = (position - from).normalized() * 230.0
 	Sfx.play("hit")
 	Game.feedback("medium")
+	world.spawn_fx("hit_spark", position, (position - from).x < 0.0)
 	_pop()
 	if hp <= 0:
 		die()
@@ -113,7 +114,7 @@ func _pop() -> void:
 	_pop_tw.tween_property(sprite, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func die() -> void:
-	world.spawn_puff(position + Vector2(0, -4))
+	world.spawn_fx("poof", position + Vector2(0, 4))
 	Sfx.play("enemy_die")
 	Game.kills += 1
 	var r := randf()

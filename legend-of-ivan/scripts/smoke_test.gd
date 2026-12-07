@@ -87,6 +87,10 @@ func _run() -> void:
 		w.player.facing = Vector2.RIGHT
 		w.player.invuln = 1.0
 		await _press("attack", 2)
+		if i == 0:
+			await _frames(3)
+			_check(w.get_children().any(func(c): return c is Fx), "hit spark effect plays")
+			await _shot("05_hit")
 		await _frames(20)
 	_check(Game.kills > kills, "killed enemy")
 	Game.hit_stop(0.05)
@@ -122,7 +126,9 @@ func _run() -> void:
 		await _press("attack", 2)
 		await _frames(24)
 	_check(Game.boss_defeated, "boss defeated")
-	await tree.create_timer(4.5).timeout
+	await tree.create_timer(0.5).timeout
+	await _shot("08_boss_boom")
+	await tree.create_timer(4.0).timeout
 	await _frames(5)
 	await _shot("07_victory")
 	_check(main.world == null and main.screen != null, "victory screen")

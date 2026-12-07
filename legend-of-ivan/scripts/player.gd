@@ -157,6 +157,7 @@ func take_damage(amount: int, from: Vector2) -> void:
 	invuln = 1.0
 	Sfx.play("hurt")
 	Game.feedback("medium")
+	world.spawn_fx("hurt_spark", position, away.x < 0.0, 6)
 	if Game.hp <= 0:
 		dead = true
 		sword.visible = false
