@@ -55,10 +55,10 @@ func _run() -> void:
 	await _shot("02_overworld")
 	if shots != "":
 		var home := w.player.position
-		w.player.position = w.cell_center(Vector2i(754, 491))
+		w.player.position = w.cell_center(Vector2i(785, 404))
 		await _frames(40)
 		await _shot("02b_village")
-		w.player.position = w.cell_center(Vector2i(836, 415))
+		w.player.position = w.cell_center(Vector2i(798, 383))
 		await _frames(40)
 		await _shot("02c_yards")
 		w.player.position = home

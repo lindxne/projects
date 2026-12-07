@@ -144,7 +144,7 @@ func _sprite_image(rows: Array, pal: Dictionary) -> Image:
 # 4 neighbours (mask bits: 1 = north same, 2 = east, 4 = south, 8 = west).
 
 const TILE_DEFS := [
-	["grass", 4], ["grass_shadow", 1], ["flowers", 2],
+	["grass", 6], ["grass_shadow", 1], ["flowers", 2],
 	["path", 16], ["road", 16], ["field", 16], ["sand", 16], ["water", 16], ["tree", 16],
 	["roof", 16], ["wall", 8], ["door", 4],
 	["roof_brown", 16], ["roof_green", 16], ["roof_grey", 16], ["roof_blue", 16], ["flat", 16], ["pwall", 4],
@@ -225,9 +225,22 @@ func _grass(v: int) -> void:
 	_fill(G_BASE)
 	_speckle(G_DARK, 10)
 	_speckle(G_LIGHT, 5)
-	var tufts: int = [2, 3, 1, 4][v]
+	var tufts: int = [2, 3, 1, 4, 1, 2][v]
 	for i in tufts:
 		_tuft(_rng.randi_range(2, 13), _rng.randi_range(4, 14))
+	if v == 4:
+		for i in 3:
+			var x := _rng.randi_range(2, 13)
+			var y := _rng.randi_range(2, 13)
+			_p(x, y + 1, G_DEEP)
+			_p(x, y, Color8(252, 220, 56))
+			_p(x + 1, y, Color8(255, 244, 150))
+	if v == 5:
+		for i in 4:
+			var x := _rng.randi_range(2, 12)
+			var y := _rng.randi_range(3, 12)
+			_rect(x, y, 2, 2, Color8(80, 160, 60))
+			_p(x + 1, y, Color8(150, 212, 96))
 	if v == 2:
 		var x := _rng.randi_range(3, 11)
 		var y := _rng.randi_range(4, 11)
@@ -476,6 +489,207 @@ func _hedge(mask: int) -> void:
 			var by := _rng.randi_range(4, 8)
 			if leaf.has(Vector2i(bx, by)) and leaf.has(Vector2i(bx, by + 1)):
 				_p(bx, by, b)
+
+# ---------------------------------------------------------------- house sprites
+# Box-shaped OSM houses are drawn whole: hip roof split into four planes (the
+# straight skeleton of the rectangle), a front wall with framed windows,
+# shutters and flower boxes, a door with a canopy and a stone step.
+
+const WALL_MATS := [
+	[Color8(176, 116, 66), Color8(116, 70, 40), Color8(208, 152, 96)],
+	[Color8(244, 238, 224), Color8(214, 204, 186), Color8(255, 252, 244)],
+	[Color8(186, 90, 64), Color8(226, 200, 172), Color8(150, 66, 50)],
+	[Color8(150, 196, 222), Color8(116, 160, 192), Color8(196, 226, 242)],
+	[Color8(176, 212, 146), Color8(136, 176, 110), Color8(214, 238, 186)],
+	[Color8(240, 216, 140), Color8(204, 176, 104), Color8(252, 236, 186)],
+]
+const SHUTTERS := [Color8(64, 128, 196), Color8(72, 150, 84), Color8(196, 64, 60), Color8(120, 80, 48)]
+const ROOF_ORDER := ["roof", "roof_brown", "roof_grey", "roof_green", "roof_blue", "roof"]
+var _houses := {}
+var _gardens := {}
+
+func house_wall_h(ch: int, shed: bool) -> int:
+	return 12 if shed else clampi(int(ch * T * 0.42), 15, 24)
+
+## Ridge height (pixels from the sprite top) where the chimney goes.
+func house_ridge(cw: int, ch: int, shed: bool) -> float:
+	var rh := ch * T - house_wall_h(ch, shed) + 3
+	return rh * 0.3 if cw >= ch else rh * 0.5
+
+func house_tex(cw: int, ch: int, shed: bool, door: int, look: int) -> ImageTexture:
+	var key := "%d,%d,%d,%d,%d" % [cw, ch, int(shed), door, look]
+	if _houses.has(key):
+		return _houses[key]
+	var r := RandomNumberGenerator.new()
+	r.seed = look * 7919 + cw * 31 + ch
+	var W := cw * T + 4
+	var ground := ch * T
+	var img := Image.create(W, ground + 4, false, Image.FORMAT_RGBA8)
+	var wall_h := house_wall_h(ch, shed)
+	var eave := ground - wall_h
+	var pal: Array = ROOF_PALS[ROOF_ORDER[look % 6]] if not shed else [Color8(150, 154, 162), Color8(108, 112, 124), Color8(190, 194, 200)]
+	if shed and look % 2 == 0:
+		pal = [Color8(126, 92, 70), Color8(90, 62, 48), Color8(160, 122, 94)]
+	var mat: Array = WALL_MATS[(look / 2) % WALL_MATS.size()] if not shed else [Color8(140, 100, 64), Color8(96, 64, 40), Color8(172, 130, 88)]
+	var ol: Color = pal[1].darkened(0.55)
+	var wol: Color = mat[1].darkened(0.6)
+	# shadow cast on the grass to the right and below
+	img.fill_rect(Rect2i(W - 2, eave + 4, 2, wall_h), Color(0, 0, 0, 0.28))
+	img.fill_rect(Rect2i(2, ground, W - 2, 2), Color(0, 0, 0, 0.22))
+	# front wall
+	img.fill_rect(Rect2i(2, eave, W - 4, wall_h), mat[0])
+	for y in range(eave, ground - 3):
+		var ry := y - eave
+		for x in range(2, W - 2):
+			var c: Color = mat[0]
+			match (look / 2) % WALL_MATS.size() if not shed else -1:
+				-1:
+					if (x - 2) % 3 == 0: c = mat[1]
+					elif (x - 2) % 3 == 1: c = mat[2]
+				0:
+					if ry % 4 == 3: c = mat[1]
+					elif ry % 4 == 0: c = mat[2]
+				1:
+					if (x * 7 + y * 13) % 23 == 0: c = mat[1]
+				2:
+					if ry % 3 == 2 or (x + (ry / 3) * 3) % 6 == 0: c = mat[1]
+					elif (x * 5 + y * 3) % 17 == 0: c = mat[2]
+				_:
+					if ry % 3 == 2: c = mat[1]
+					elif ry % 3 == 0: c = mat[2]
+			img.set_pixel(x, y, c)
+	if (look / 2) % WALL_MATS.size() == 0 and not shed:
+		for y in range(eave + 1, ground - 3, 4):
+			for x in [2, W - 4]:
+				img.fill_rect(Rect2i(x, y, 2, 3), mat[2])
+				img.set_pixel(x + 1, y + 1, mat[1])
+	img.fill_rect(Rect2i(2, ground - 3, W - 4, 3), Color8(150, 144, 140))
+	img.fill_rect(Rect2i(2, ground - 3, W - 4, 1), Color8(110, 104, 100))
+	img.fill_rect(Rect2i(2, ground - 1, W - 4, 1), Color8(60, 50, 46))
+	img.fill_rect(Rect2i(2, eave, 1, wall_h), wol)
+	img.fill_rect(Rect2i(W - 3, eave, 1, wall_h), wol)
+	var door_px := door * T + 10
+	if shed:
+		door_px = W / 2
+	# windows
+	if not shed:
+		var trim := Color8(252, 250, 244) if look % 3 != 1 else Color8(122, 78, 44)
+		var shutter: Color = SHUTTERS[look % SHUTTERS.size()]
+		var wh := clampi(wall_h - 10, 5, 9)
+		var wy := eave + 4
+		var n := maxi(1, (W - 12) / 22)
+		for i in n:
+			var cx := 6 + int((W - 12) * (i + 0.5) / n)
+			if door >= 0 and absi(cx - door_px) < 13:
+				continue
+			img.fill_rect(Rect2i(cx - 5, wy - 1, 10, wh + 2), trim)
+			img.fill_rect(Rect2i(cx - 3, wy - 2, 6, 1), trim)
+			img.fill_rect(Rect2i(cx - 1, wy - 3, 2, 1), trim)
+			img.fill_rect(Rect2i(cx - 4, wy, 8, wh), Color8(46, 62, 108))
+			img.fill_rect(Rect2i(cx - 3, wy + 1, 6, wh - 2), Color8(96, 148, 212))
+			img.fill_rect(Rect2i(cx - 3, wy + 1, 2, 1), Color8(210, 236, 252))
+			img.set_pixel(cx - 3, wy + 2, Color8(210, 236, 252))
+			img.fill_rect(Rect2i(cx, wy, 1, wh), trim)
+			img.fill_rect(Rect2i(cx - 4, wy + wh / 2, 8, 1), trim)
+			if r.randf() < 0.6:
+				img.fill_rect(Rect2i(cx - 7, wy, 2, wh), shutter)
+				img.fill_rect(Rect2i(cx + 5, wy, 2, wh), shutter)
+				img.fill_rect(Rect2i(cx - 7, wy + wh / 2, 2, 1), shutter.darkened(0.3))
+				img.fill_rect(Rect2i(cx + 5, wy + wh / 2, 2, 1), shutter.darkened(0.3))
+			if r.randf() < 0.45 and wy + wh + 3 < ground - 3:
+				img.fill_rect(Rect2i(cx - 5, wy + wh + 1, 10, 2), Color8(132, 84, 48))
+				for k in 4:
+					img.set_pixel(cx - 4 + k * 3, wy + wh, [Color8(240, 80, 100), Color8(255, 200, 220), Color8(252, 210, 60)][(k + look) % 3])
+	# door, canopy and step
+	if door >= 0 or shed:
+		var dw := 8 if not shed else 7
+		var dh := mini(13, wall_h - 2)
+		img.fill_rect(Rect2i(door_px - dw / 2 - 1, ground - dh - 1, dw + 2, dh + 1), Color8(58, 34, 20))
+		img.fill_rect(Rect2i(door_px - dw / 2, ground - dh, dw, dh), Color8(156, 100, 52))
+		for x in range(door_px - dw / 2 + 2, door_px + dw / 2, 3):
+			img.fill_rect(Rect2i(x, ground - dh, 1, dh), Color8(120, 72, 36))
+		img.set_pixel(door_px + dw / 2 - 2, ground - dh / 2, Color8(252, 214, 64))
+		if not shed:
+			img.fill_rect(Rect2i(door_px - 7, ground - dh - 4, 14, 3), pal[1])
+			img.fill_rect(Rect2i(door_px - 7, ground - dh - 4, 14, 1), pal[2])
+			img.fill_rect(Rect2i(door_px - 7, ground - dh - 2, 14, 1), ol)
+			img.fill_rect(Rect2i(door_px - 6, ground, 12, 3), Color8(180, 174, 164))
+			img.fill_rect(Rect2i(door_px - 6, ground, 12, 1), Color8(212, 206, 196))
+			img.fill_rect(Rect2i(door_px - 6, ground + 3, 12, 1), Color8(90, 82, 76))
+	# roof: four planes meeting at hips and a ridge
+	var rh := eave + 3
+	var kt := 1.8 if cw >= ch else 1.0
+	var kb := 0.75 if cw >= ch else 1.0
+	if shed:
+		kt = 4.0
+		kb = 0.4
+	for y in rh:
+		for x in W:
+			var d := [(y + 0.5) * kt, (rh - 0.5 - y) * kb, x + 0.5, W - 0.5 - x]
+			var best := 0
+			for i in 4:
+				if d[i] < d[best]:
+					best = i
+			var second := 1e9
+			for i in 4:
+				if i != best:
+					second = minf(second, d[i])
+			var c: Color = [pal[2], pal[0], pal[0].lerp(pal[2], 0.3), pal[1]][best]
+			var band := y % 4
+			if best < 2 and band == 3:
+				c = c.darkened(0.16)
+			elif best < 2 and band == 0 and (x + (y / 4) * 3) % 6 == 0:
+				c = c.darkened(0.16)
+			elif best >= 2 and (x + y) % 4 == 0:
+				c = c.darkened(0.1)
+			if second - d[best] < 0.9:
+				c = pal[2].lightened(0.3) if best < 2 or d[0] < d[1] else c.darkened(0.25)
+			if x == 0 or y == 0 or x == W - 1 or y == rh - 1:
+				c = ol
+			elif y == rh - 2:
+				c = c.darkened(0.3)
+			img.set_pixel(x, y, c)
+	if rh < ground:
+		img.fill_rect(Rect2i(3, rh, W - 6, 1), mat[1].darkened(0.3))
+	var t := ImageTexture.create_from_image(img)
+	_houses[key] = t
+	return t
+
+## Vegetable patch: furrows of cabbage, potato and carrot tops inside a plank border.
+func garden_tex(cw: int, ch: int, look: int) -> ImageTexture:
+	var key := "%d,%d,%d" % [cw, ch, look]
+	if _gardens.has(key):
+		return _gardens[key]
+	var r := RandomNumberGenerator.new()
+	r.seed = look * 131 + cw * 17 + ch
+	var W := cw * T
+	var H := ch * T
+	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	img.fill(Color8(70, 44, 28))
+	img.fill_rect(Rect2i(1, 1, W - 2, H - 2), Color8(150, 104, 62))
+	img.fill_rect(Rect2i(2, 2, W - 4, H - 4), Color8(124, 82, 52))
+	var row := 0
+	for y in range(4, H - 4, 5):
+		img.fill_rect(Rect2i(3, y + 3, W - 6, 1), Color8(96, 62, 40))
+		img.fill_rect(Rect2i(3, y, W - 6, 1), Color8(146, 100, 66))
+		var crop := (row + look) % 3
+		row += 1
+		for x in range(5, W - 5, 4 if crop == 0 else 3):
+			match crop:
+				0:
+					img.fill_rect(Rect2i(x - 1, y, 3, 3), Color8(70, 150, 72))
+					img.set_pixel(x, y + 1, Color8(170, 226, 140))
+					img.set_pixel(x - 1, y + 2, Color8(44, 108, 52))
+				1:
+					img.fill_rect(Rect2i(x, y + 1, 2, 2), Color8(54, 120, 52))
+					img.set_pixel(x, y, Color8(96, 170, 70))
+				_:
+					img.set_pixel(x, y, Color8(130, 206, 84))
+					img.set_pixel(x, y + 1, Color8(88, 160, 60))
+					img.set_pixel(x, y + 2, Color8(236, 128, 40))
+	var t := ImageTexture.create_from_image(img)
+	_gardens[key] = t
+	return t
 
 func _shadow_ellipse(cx: int, cy: int, rx: int, ry: int) -> void:
 	for y in range(cy - ry, cy + ry + 1):

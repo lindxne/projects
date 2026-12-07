@@ -11,7 +11,10 @@ import random
 import xml.etree.ElementTree as ET
 
 import numpy as np
+from collections import deque
+
 from scipy import ndimage
+from scipy.spatial import ConvexHull
 
 from PIL import Image, ImageDraw
 
@@ -125,6 +128,110 @@ def join_rings(parts):
                 break
         rings.append(ring)
     return rings
+
+
+def min_rect(xy):
+    """Minimum-area bounding rectangle: (area, centre, (side along angle, other side), angle)."""
+    P = np.array(xy, float)
+    try:
+        hull = P[ConvexHull(P).vertices]
+    except Exception:
+        return None
+    best = None
+    for i in range(len(hull)):
+        e = hull[(i + 1) % len(hull)] - hull[i]
+        a = math.atan2(e[1], e[0])
+        R = np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
+        Q = hull @ R.T
+        mn, mx = Q.min(0), Q.max(0)
+        area = float((mx - mn).prod())
+        if best is None or area < best[0]:
+            best = (area, ((mn + mx) / 2) @ R, mx - mn, a)
+    return best
+
+
+def poly_area(xy):
+    return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(xy, xy[1:] + xy[:1]))) / 2
+
+
+def is_flat(tags):
+    lv = tags.get("building:levels", "1")
+    return tags.get("building") in FLAT_BUILDINGS or (lv.isdigit() and int(lv) >= 3)
+
+
+def split_buildings(ways, rels):
+    """Box-shaped OSM buildings become axis-aligned rectangles (drawn as house sprites), the rest stay polygons."""
+    bpolys = [(pts, tags) for pts, tags in ways.values() if tags.get("building") and len(pts) >= 4 and pts[0] == pts[-1]]
+    for tags, outer, inner in rels:
+        if tags.get("building"):
+            bpolys += [(ring, tags) for ring in join_rings(outer) if len(ring) >= 4]
+    rects, polys = [], []
+    for pts, tags in bpolys:
+        xy = [project(*ll) for ll in pts[:-1]]
+        r = min_rect(xy)
+        ar = poly_area(xy)
+        if r is None or r[0] <= 0 or ar / r[0] < 0.72 or max(r[2]) > 40:
+            polys.append(pts)
+            continue
+        _, ctr, dims, a = r
+        if dims[1] > dims[0]:
+            a += math.pi / 2
+        horiz = abs(math.cos(a)) >= abs(math.sin(a))
+        rects.append((ctr, max(dims), min(dims), horiz, is_flat(tags) or ar >= 100, ar))
+    rects.sort(key=lambda b: -b[5])
+    return rects, polys
+
+
+def place_houses(grid, rects, rnd):
+    """[x0, y0, w, h, shed, flat, door_x] for each rectangle that fits with a free cell around it."""
+    free = (GRASS, FLOWERS, FIELD, SAND, TREE)
+    houses = []
+    for ctr, L, S, horiz, flat, ar in rects:
+        shed = ar < 14
+        lo = 2 if shed else 3
+        wl, ws = max(lo + (0 if shed else 1), int(round(L))), max(lo, int(round(S)))
+        w0, h0 = (wl, ws) if horiz else (ws, wl)
+        for shrink, dx, dy in ((0, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (1, 0, 0), (2, 0, 0)):
+            ww, hh = max(lo, w0 - shrink), max(lo, h0 - shrink)
+            x0, y0 = int(round(ctr[0] - ww / 2)) + dx, int(round(ctr[1] - hh / 2)) + dy
+            if x0 >= 4 and y0 >= 4 and x0 + ww < W - 4 and y0 + hh < H - 4 and all(
+                    grid.get(x, y) in free for y in range(y0 - 1, y0 + hh + 1) for x in range(x0 - 1, x0 + ww + 1)):
+                break
+        else:
+            continue
+        for y in range(y0, y0 + hh):
+            for x in range(x0, x0 + ww):
+                grid.set(x, y, BUILDING)
+        door = -1
+        if not shed:
+            door = x0 + ww // 2 if flat or ww < 4 else x0 + 1 + rnd.randrange(ww - 2)
+        houses.append([x0, y0, ww, hh, int(shed), int(flat), door])
+    return houses
+
+
+def door_path(grid, x, y, reach=30):
+    """Footpath from the door step to the nearest road or path."""
+    prev = {(x, y): None}
+    q = deque([(x, y)])
+    goal = None
+    while q:
+        c = q.popleft()
+        if grid.get(*c) in (ROAD, PATH) and c != (x, y):
+            goal = c
+            break
+        if abs(c[0] - x) + abs(c[1] - y) >= reach:
+            continue
+        for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1)):
+            n = (c[0] + dx, c[1] + dy)
+            if n not in prev and grid.get(*n) in (GRASS, FLOWERS, FIELD, SAND, ROAD, PATH):
+                prev[n] = c
+                q.append(n)
+    if goal is None:
+        return
+    c = prev[goal]
+    while c is not None:
+        grid.set(c[0], c[1], PATH)
+        c = prev[c]
 
 
 def area_kind(tags):
@@ -281,8 +388,8 @@ def main():
             if grid.g[y][x] == TREE and rnd.random() < 0.22:
                 grid.g[y][x] = GRASS
 
-    buildings = [p for p in areas[BUILDING]]
-    bcells = grid.fill_polys(buildings, BUILDING)
+    rect_b, buildings = split_buildings(ways, rels)
+    grid.fill_polys(buildings, BUILDING)
 
     for pts, tags in ways.values():
         if tags.get("railway") in ("rail", "light_rail") and tags.get("service") not in ("siding", "yard", "spur"):
@@ -294,6 +401,8 @@ def main():
             hw = tags.get("highway")
             if hw in order and tags.get("area") != "yes":
                 grid.line(pts, ROAD if order is ROAD_WIDTH else PATH, order[hw], over_water=BRIDGE)
+
+    houses = place_houses(grid, rect_b, rnd)
 
     # yard fences with a 4 m gate every 28 m, only within 12 m of a house (the long
     # garden-strip fences out in the fields are left out); never over roads or houses
@@ -320,6 +429,18 @@ def main():
             if grid.get(xc, y) == BUILDING and grid.get(xc, y - 1) == BUILDING and is_walk(grid.get(xc, y + 1)):
                 grid.set(xc, y, DOOR)
                 break
+
+    for x0, y0, ww, hh, shed, flat, door in houses:
+        if door < 0:
+            continue
+        grid.set(door, y0 + hh - 1, DOOR)
+        if grid.get(door, y0 + hh) == FENCE:
+            grid.set(door, y0 + hh, GRASS)
+        door_path(grid, door, y0 + hh)
+        if not flat:
+            for x in range(x0, x0 + ww):
+                if abs(x - door) > 1 and grid.get(x, y0 + hh) == GRASS and rnd.random() < 0.55:
+                    grid.set(x, y0 + hh, FLOWERS)
 
     # world border
     for y in range(H):
@@ -444,6 +565,7 @@ def main():
             c = (int(sum(p[0] for p in xy) / len(xy)), int(sum(p[1] for p in xy) / len(xy)))
             if grid.get(*c) in (BUILDING, DOOR):
                 flat.append(list(c))
+    flat += [[x0 + ww // 2, y0 + hh // 2] for x0, y0, ww, hh, shed, fl, door in houses if fl]
     power = []
     for pts, tags in ways.values():
         if tags.get("power") in ("line", "minor_line"):
@@ -452,7 +574,7 @@ def main():
             if len(cells) >= 2:
                 power.append({"kind": tags["power"], "pts": cells})
 
-    props = place_props(grid, used | clearing)
+    props, gardens = place_props(grid, used | clearing, houses)
 
     out.save(os.path.join(MAPS, "overworld.png"))
     meta = {
@@ -462,20 +584,27 @@ def main():
         "flat_roofs": flat,
         "power": power,
         "props": props,
+        "houses": houses,
+        "gardens": gardens,
     }
     with open(os.path.join(MAPS, "overworld.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
     pc = {}
     for p in props:
         pc[p[0]] = pc.get(p[0], 0) + 1
-    print("map %dx%d spawn=%s boss=%s reachable=%d npcs=%d %s props=%s" % (W, H, spawn, boss_c, len(reach), len(npc_meta), counts, pc))
+    print("map %dx%d spawn=%s boss=%s reachable=%d npcs=%d %s props=%s houses=%d gardens=%d" % (W, H, spawn, boss_c, len(reach), len(npc_meta), counts, pc, len(houses), len(gardens)))
 
 
 # minimum spacing (tiles) between two props of the same kind
-PROP_SPACING = {"apple_tree": 5, "birch": 6, "well": 40, "stork_nest": 180, "haystack": 14, "bench": 1}
+PROP_SPACING = {"apple_tree": 5, "birch": 6, "well": 40, "stork_nest": 180, "haystack": 14, "bench": 1,
+                "woodpile": 1, "barrel": 1, "doghouse": 1, "clothesline": 1,
+                "bush": 1, "flower_clump": 1, "tall_grass": 1, "stump": 1, "sunflower": 1}
+SOLID_PROPS = {"apple_tree", "birch", "well", "stork_nest", "haystack", "woodpile", "barrel", "doghouse", "bush", "stump"}
+# ground clutter picked per grass cell: (name, weight); sunflowers only next to houses
+DECOR = (("tall_grass", 40), ("flower_clump", 30), ("bush", 18), ("stump", 4), ("sunflower", 8))
 
 
-def place_props(grid, avoid):
+def place_props(grid, avoid, houses):
     """Fruit trees in the yards, birches along the streets, wells, stork nests, haystacks, benches by doors."""
     rnd = random.Random(11)
     G = np.array(grid.g, dtype=np.uint8)
@@ -486,14 +615,42 @@ def place_props(grid, avoid):
     occ = set()
     props = []
 
+    blocking = np.isin(G, list(SOLID))
+
     def put(name, x, y):
         s = PROP_SPACING[name]
         key = (name, x // s, y // s)
+        if not (2 <= x < W - 2 and 2 <= y < H - 2) or G[y, x] not in (GRASS, FLOWERS, FIELD):
+            return False
         if key in occ or (x, y) in avoid or foot[max(0, y - 1):y + 2, max(0, x - 1):x + 2].any():
-            return
+            return False
+        # a solid prop never touches another obstacle, so it can't close a passage
+        if name in SOLID_PROPS and blocking[y - 1:y + 2, x - 1:x + 2].any():
+            return False
         occ.add(key)
         foot[max(0, y - 1):y + 2, max(0, x - 1):x + 2] = True
         props.append([name, x, y])
+        return True
+
+    gardens = []
+    for x0, y0, ww, hh, shed, flat, door in houses:
+        if shed or flat:
+            continue
+        if rnd.random() < 0.7:
+            bw, bh = min(max(ww - 1, 3) + rnd.randrange(3), 10), rnd.choice((3, 4, 5, 6))
+            for gx, gy in ((x0 + (ww - bw) // 2, y0 - 1 - bh), (x0 - 1 - bw, y0), (x0 + ww + 1, y0)):
+                sl = (slice(gy - 1, gy + bh + 1), slice(gx - 1, gx + bw + 1))
+                if gx < 2 or gy < 2 or gx + bw >= W - 2 or gy + bh >= H - 2:
+                    continue
+                if np.isin(G[gy:gy + bh, gx:gx + bw], (GRASS, FLOWERS)).all() and not foot[sl].any() and not blocking[sl].any():
+                    foot[gy:gy + bh, gx:gx + bw] = True
+                    gardens.append([gx, gy, bw, bh])
+                    break
+        side = (x0 - 2, x0 + ww + 1)
+        for name, x, y in (("woodpile", side[rnd.random() < 0.5], y0 + hh - 1), ("barrel", side[rnd.random() < 0.5], y0),
+                           ("doghouse", side[rnd.random() < 0.5], y0 + hh + 1), ("clothesline", x0 + ww // 2, y0 - 2)):
+            if rnd.random() < 0.4:
+                put(name, x, y)
 
     for y in range(2, H - 2):
         for x in range(2, W - 2):
@@ -517,7 +674,20 @@ def place_props(grid, avoid):
     for i in range(len(xs)):
         if rnd.random() < 0.002:
             put("haystack", int(xs[i]), int(ys[i]))
-    return props
+    names = [n for n, _ in DECOR]
+    weights = [wt for _, wt in DECOR]
+    ys, xs = np.nonzero(G == GRASS)
+    order = list(range(len(xs)))
+    rnd.shuffle(order)
+    for i in order:
+        x, y = int(xs[i]), int(ys[i])
+        hd = house_d[y, x]
+        if rnd.random() < (0.25 if hd <= 16 else 0.04):
+            name = rnd.choices(names, weights)[0]
+            if name == "sunflower" and hd > 6:
+                name = "flower_clump"
+            put(name, x, y)
+    return props, gardens
 
 
 def pick_boss_spot(grid, spawn):

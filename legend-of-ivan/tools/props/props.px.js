@@ -52,4 +52,49 @@ sprite("stork_nest", { w: 20, h: 46, selout: "z" },
   ellipse(9, 8, 4, 3, "W"), hline(5, 10, 8, "K"), vline(12, 2, 5, "W"), rect(12, 1, 2, 2, "W"),
   line(14, 2, 17, 3, "S"), px(13, 1, "K"))
 
-sheet("props", ["apple_tree", "birch", "haystack", "bench", "well", "stork_nest"], { pad: 1 })
+sprite("woodpile", { w: 22, h: 14, selout: "z" },
+  rect(1, 9, 20, 4, "e"), hline(1, 12, 20, "e"),
+  (c) => { for (let row = 0; row < 3; row++) for (let x = 2 + row * 2; x < 21 - row * 2; x += 4) { const y = 9 - row * 3; c.ellipse(x, y, 2, 2, "g"); c.px(x, y, "f"); c.px(x - 1, y - 1, "h") } },
+  hline(0, 13, 22, "e"))
+
+sprite("barrel", { w: 11, h: 14, selout: "z" },
+  rect(1, 2, 9, 11, "g"), vline(1, 2, 11, "h"), vline(9, 2, 11, "e"), vline(4, 2, 11, "f"), vline(7, 2, 11, "f"),
+  hline(1, 4, 9, "s"), hline(1, 10, 9, "s"), ellipse(5, 2, 4, 1, "f"), hline(2, 2, 7, "e"))
+
+sprite("doghouse", { w: 18, h: 17, selout: "z" },
+  rect(2, 7, 14, 9, "g"), vline(2, 7, 9, "h"), (c) => { for (let y = 9; y < 16; y += 2) c.hline(3, y, 13, "f") },
+  rect(6, 10, 6, 6, "K"), hline(7, 9, 4, "K"),
+  poly([0, 8, 9, 1, 18, 8], "T"), poly([9, 1, 18, 8, 9, 8], "S"), hline(0, 8, 18, "R"))
+
+sprite("clothesline", { w: 34, h: 22, selout: "z" },
+  vline(1, 3, 18, "f"), vline(32, 3, 18, "f"), hline(0, 3, 4, "e"), hline(30, 3, 4, "e"),
+  line(2, 4, 16, 6, "K"), line(16, 6, 31, 4, "K"),
+  rect(5, 5, 6, 8, "A"), vline(5, 5, 8, "B"), hline(5, 12, 6, "B"),
+  rect(13, 6, 5, 6, "R"), vline(13, 6, 6, "U"), px(15, 6, "S"),
+  rect(20, 6, 7, 5, "5"), hline(20, 10, 7, "6"), rect(22, 11, 3, 3, "5"))
+
+sprite("bush", { w: 18, h: 15, selout: "z" },
+  ellipse(9, 8, 8, 6, "3"), ellipse(4, 10, 4, 4, "3"), ellipse(14, 10, 4, 4, "3"),
+  shade((x, y) => Math.hypot(x - 6, y - 3) > 7),
+  shade((x, y) => Math.hypot(x - 6, y - 3) > 11),
+  (c) => { const r = c.rng(9); for (let i = 0; i < 8; i++) { const x = 3 + Math.floor(r() * 12), y = 4 + Math.floor(r() * 8); if (c.is(x, y, "3")) c.hline(x, y, 2, "4") } },
+  px(5, 6, "T"), px(11, 9, "S"), px(14, 6, "T"), px(8, 11, "S"))
+
+sprite("flower_clump", { w: 14, h: 9, selout: "z" },
+  ellipse(7, 6, 6, 2, "2"), hline(3, 7, 8, "1"),
+  rect(2, 3, 2, 2, "W"), rect(6, 1, 2, 2, "T"), rect(10, 3, 2, 2, "W"), rect(4, 5, 2, 1, "o"), rect(8, 4, 2, 2, "o"),
+  px(3, 3, "o"), px(7, 1, "U"), px(11, 3, "o"))
+
+sprite("tall_grass", { w: 14, h: 12, selout: "z" },
+  vline(2, 5, 6, "3"), vline(4, 2, 9, "2"), vline(6, 4, 7, "3"), vline(8, 1, 10, "2"), vline(10, 3, 8, "3"), vline(12, 6, 5, "2"),
+  px(4, 2, "4"), px(8, 1, "4"), px(10, 3, "4"), hline(1, 10, 13, "1"))
+
+sprite("stump", { w: 14, h: 10, selout: "z" },
+  rect(2, 3, 10, 6, "f"), vline(2, 3, 6, "g"), vline(11, 3, 6, "e"), vline(6, 4, 5, "e"),
+  ellipse(7, 3, 5, 2, "h"), ellipse(7, 3, 2, 1, "g"), px(1, 8, "f"), px(12, 8, "f"))
+
+sprite("sunflower", { w: 12, h: 24, selout: "z" },
+  vline(6, 8, 15, "2"), ellipse(3, 14, 2, 1, "3"), ellipse(9, 17, 2, 1, "3"),
+  ellipse(6, 5, 5, 5, "o"), ellipse(6, 5, 2, 2, "f"), px(5, 4, "g"), px(4, 1, "p"), px(2, 4, "p"))
+
+sheet("props", ["apple_tree", "birch", "haystack", "bench", "well", "stork_nest", "woodpile", "barrel", "doghouse", "clothesline", "bush", "flower_clump", "tall_grass", "stump", "sunflower"], { pad: 1 })

@@ -89,7 +89,9 @@ func setup(name_: String, from_dungeon: bool) -> void:
 	player.position = cell_center(start)
 	entities.add_child(player)
 	player.set_camera_limits(w * T, h * T)
+	_index_houses()
 	_stream_tiles(-1)
+	_spawn_queued(-1)
 	var npc_i := 0
 	var npc_info := _load_npc_info(name_)
 	for m in markers:
@@ -272,6 +274,8 @@ func _build_tilemap() -> void:
 	tilemap = TileMapLayer.new()
 	tilemap.tile_set = ts
 	add_child(tilemap)
+	decals = Node2D.new()
+	add_child(decals)
 	_cw = ceili(w / float(CHUNK))
 	_painted.resize(_cw * ceili(h / float(CHUNK)))
 	_painted.fill(0)
@@ -288,6 +292,7 @@ func _stream_tiles(budget: int) -> void:
 				if _painted[i]:
 					continue
 				_painted[i] = 1
+				_house_queue.append_array(_chunk_houses.get(i, []))
 				for y in range(cy * CHUNK, mini((cy + 1) * CHUNK, h)):
 					for x in range(cx * CHUNK, mini((cx + 1) * CHUNK, w)):
 						_paint(x, y)
@@ -303,6 +308,69 @@ func _run(x: int, y: int, dx: int, dy: int) -> int:
 			n += 1
 			i += 1
 	return n
+
+## House sprites and vegetable patches from overworld.json, bucketed by chunk so
+## they are drawn only when the player comes near.
+func _index_houses() -> void:
+	house_of.resize(w * h)
+	house_of.fill(-1)
+	_deco.resize(w * h)
+	_deco.fill(0)
+	var houses: Array = meta.get("houses", [])
+	for i in houses.size():
+		var hs: Array = houses[i]
+		var x0 := int(hs[0])
+		var y0 := int(hs[1])
+		if int(hs[5]):
+			continue
+		for y in range(y0, y0 + int(hs[3])):
+			for x in range(x0, x0 + int(hs[2])):
+				house_of[y * w + x] = i
+		_bucket(x0, y0, Vector2i(0, i))
+	var gardens: Array = meta.get("gardens", [])
+	for i in gardens.size():
+		_bucket(int(gardens[i][0]), int(gardens[i][1]), Vector2i(1, i))
+
+func _bucket(x: int, y: int, item: Vector2i) -> void:
+	var ci := (y / CHUNK) * _cw + x / CHUNK
+	if not _chunk_houses.has(ci):
+		_chunk_houses[ci] = []
+	_chunk_houses[ci].append(item)
+
+## Builds queued sprites; a house costs 8 from the budget, anything else 1.
+func _spawn_queued(budget: int) -> void:
+	while budget != 0 and not _house_queue.is_empty():
+		var item: Vector2i = _house_queue.pop_back()
+		var i := item.y
+		budget = maxi(0, budget - (8 if item.x == 0 else 1)) if budget > 0 else budget
+		if item.x == 2:
+			_spawn_prop(meta["props"][i])
+			continue
+		if item.x == 1:
+			var g: Array = meta["gardens"][i]
+			var gs := Sprite2D.new()
+			gs.centered = false
+			gs.texture = Art.garden_tex(int(g[2]), int(g[3]), absi(int(g[0]) * 7 + int(g[1])) % 6)
+			gs.position = Vector2(int(g[0]) * T, int(g[1]) * T)
+			decals.add_child(gs)
+			continue
+		var hs: Array = meta["houses"][i]
+		var cw := int(hs[2])
+		var ch := int(hs[3])
+		var shed := int(hs[4]) == 1
+		var door := int(hs[6]) - int(hs[0]) if int(hs[6]) >= 0 else -1
+		var look := absi(int(hs[0]) * 92821 + int(hs[1]) * 68917) % 12
+		var s := Sprite2D.new()
+		s.centered = false
+		s.texture = Art.house_tex(cw, ch, shed, door, look)
+		s.offset = Vector2(0, -ch * T)
+		s.position = Vector2(int(hs[0]) * T - 2, (int(hs[1]) + ch) * T)
+		entities.add_child(s)
+		if not shed and look % 5 != 0 and cw >= 3:
+			var f := Fx.make("chimney", false)
+			f.position = Vector2(int(cw * T * 0.7), Art.house_ridge(cw, ch, false) + 3 - ch * T)
+			f.t = randf() * 3.0
+			s.add_child(f)
 
 func _k(x: int, y: int) -> int:
 	if x < 0 or y < 0 or x >= w or y >= h:
@@ -333,12 +401,14 @@ func _mask_ground(x: int, y: int) -> int:
 func _visual(x: int, y: int) -> Vector2i:
 	var k := kinds[y * w + x]
 	var hsh := absi((x * 73856093) ^ (y * 19349663))
+	if house_of.size() == w * h and house_of[y * w + x] >= 0 or _deco.size() == w * h and _deco[y * w + x]:
+		return Art.tile("grass", hsh % 2)
 	match k:
 		MapPalette.GRASS:
 			var up := _k(x, y - 1)
 			if up == MapPalette.TREE or up == MapPalette.BUILDING or up == MapPalette.DOOR:
 				return Art.tile("grass_shadow")
-			return Art.tile("grass", [0, 0, 0, 0, 0, 0, 1, 1, 2, 3][hsh % 10])
+			return Art.tile("grass", [0, 0, 0, 0, 0, 1, 1, 2, 3, 4, 5, 5][hsh % 12])
 		MapPalette.FLOWERS: return Art.tile("flowers", hsh % 2)
 		MapPalette.ROAD: return Art.tile("road", _mask_ground(x, y))
 		MapPalette.PATH: return Art.tile("path", _mask_ground(x, y))
@@ -394,9 +464,12 @@ func rect_solid(r: Rect2, projectile := false) -> bool:
 			var k := kind_at(Vector2i(x, y))
 			if projectile and (k == MapPalette.WATER or k == MapPalette.FENCE):
 				continue
-			if MapPalette.is_solid(k):
+			if MapPalette.is_solid(k) or _deco_at(x, y):
 				return true
 	return false
+
+func _deco_at(x: int, y: int) -> bool:
+	return x >= 0 and y >= 0 and x < w and y < h and _deco.size() == w * h and _deco[y * w + x] == 1
 
 func rect_blocked(r: Rect2, who: Node) -> bool:
 	if rect_solid(r):
@@ -549,6 +622,12 @@ func after(sec: float, cb: Callable) -> void:
 var post: ShaderMaterial
 var meta := {}
 var roof_style := PackedByteArray()
+var house_of := PackedInt32Array()
+var _deco := PackedByteArray()
+var _chunk_houses := {}
+var _house_queue: Array = []
+var decals: Node2D
+const SOLID_PROPS := ["apple_tree", "birch", "well", "stork_nest", "haystack", "woodpile", "barrel", "doghouse", "bush", "stump"]
 const CHUNK := 32
 var _cw := 0
 var _painted := PackedByteArray()
@@ -581,17 +660,29 @@ func _spawn_ambience() -> void:
 	layer.add_child(rect)
 	add_child(layer)
 
+## Props are solid from the start but get their sprite when their chunk is painted.
 func _spawn_props() -> void:
-	for p in meta.get("props", []):
-		var tex: Texture2D = Art.props.get(p[0])
-		if tex == null:
-			continue
-		var s := Sprite2D.new()
-		s.texture = tex
-		s.centered = false
-		s.offset = Vector2(-tex.get_width() / 2, -tex.get_height() + 2)
-		s.position = Vector2(int(p[1]) * T + T / 2, int(p[2]) * T + T - 2)
-		entities.add_child(s)
+	var props: Array = meta.get("props", [])
+	for i in props.size():
+		var p: Array = props[i]
+		if p[0] in SOLID_PROPS:
+			_deco[int(p[2]) * w + int(p[1])] = 1
+		_bucket(int(p[1]), int(p[2]), Vector2i(2, i))
+	for c in _painted.size():
+		if _painted[c]:
+			_house_queue.append_array(_chunk_houses.get(c, []).filter(func(v): return v.x == 2))
+	_spawn_queued(-1)
+
+func _spawn_prop(p: Array) -> void:
+	var tex: Texture2D = Art.props.get(p[0])
+	if tex == null:
+		return
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.centered = false
+	s.offset = Vector2(-tex.get_width() / 2, -tex.get_height() + 2)
+	s.position = Vector2(int(p[1]) * T + T / 2, int(p[2]) * T + T - 2)
+	entities.add_child(s)
 
 ## Utility poles and sagging wires along the OSM power lines.
 func _spawn_power() -> void:
@@ -637,7 +728,7 @@ func _spawn_chimneys(rng: RandomNumberGenerator) -> void:
 		for x in range(1, w):
 			if not _is_house(x, y) or _is_house(x, y - 1) or not _is_house(x, y + 1) or _is_house(x - 1, y) and not _is_house(x - 1, y - 1):
 				continue
-			if _is_house(x - 1, y) or roof_style[y * w + x] == FLAT:
+			if _is_house(x - 1, y) or roof_style[y * w + x] == FLAT or house_of[y * w + x] >= 0:
 				continue
 			var run := 0
 			while _is_house(x + run, y) and not _is_house(x + run, y - 1):
@@ -674,6 +765,7 @@ func _update_activation() -> void:
 func _process(delta: float) -> void:
 	if player != null:
 		_stream_tiles(2)
+		_spawn_queued(24)
 	if player == null or player.dead or _leaving:
 		return
 	_update_ambience(delta)
