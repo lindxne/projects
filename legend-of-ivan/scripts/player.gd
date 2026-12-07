@@ -59,6 +59,8 @@ func _process(delta: float) -> void:
 			facing = Vector2(signf(dir.x), 0)
 		elif absf(dir.y) > absf(dir.x) + 0.05:
 			facing = Vector2(0, signf(dir.y))
+		elif facing.dot(dir) <= 0.0:
+			facing = Vector2(signf(dir.x), 0)
 	if swing_t > 0.0:
 		_update_swing(delta)
 	if not Game.input_blocked():
