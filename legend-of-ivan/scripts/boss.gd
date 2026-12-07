@@ -20,6 +20,7 @@ func blocked_at(at: Vector2) -> bool:
 func _ready() -> void:
 	box = Vector2(22, 12)
 	hurt_size = Vector2(26, 24)
+	add_shadow(28)
 	sprite = Sprite2D.new()
 	sprite.texture = Art.boss_frames[0]
 	sprite.position = Vector2(0, -12)

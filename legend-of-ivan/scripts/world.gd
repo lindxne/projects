@@ -218,8 +218,8 @@ func _build_tilemap() -> void:
 	src.texture = Art.tiles_texture
 	src.texture_region_size = Vector2i(T, T)
 	ts.add_source(src, 0)
-	for v in MapPalette.V_COUNT:
-		src.create_tile(Vector2i(v % Art.ATLAS_COLS, v / Art.ATLAS_COLS))
+	for i in Art.tile_total:
+		src.create_tile(Vector2i(i % Art.ATLAS_COLS, i / Art.ATLAS_COLS))
 	tilemap = TileMapLayer.new()
 	tilemap.tile_set = ts
 	add_child(tilemap)
@@ -227,40 +227,72 @@ func _build_tilemap() -> void:
 		for x in w:
 			_paint(x, y)
 
-func _visual(x: int, y: int) -> int:
+func _k(x: int, y: int) -> int:
+	if x < 0 or y < 0 or x >= w or y >= h:
+		return -1
+	return kinds[y * w + x]
+
+func _green(k: int) -> bool:
+	return k == MapPalette.GRASS or k == MapPalette.FLOWERS or k == MapPalette.TREE
+
+## Neighbour mask (1 = N, 2 = E, 4 = S, 8 = W): bit set when the neighbour is "same".
+func _mask(x: int, y: int, a: int, b := -2) -> int:
+	var m := 0
+	var n := [_k(x, y - 1), _k(x + 1, y), _k(x, y + 1), _k(x - 1, y)]
+	for i in 4:
+		if n[i] == -1 or n[i] == a or n[i] == b:
+			m |= 1 << i
+	return m
+
+## Bits set where the neighbour is not grass-like (so no grass lip is drawn there).
+func _mask_ground(x: int, y: int) -> int:
+	var m := 0
+	var n := [_k(x, y - 1), _k(x + 1, y), _k(x, y + 1), _k(x - 1, y)]
+	for i in 4:
+		if n[i] == -1 or not _green(n[i]):
+			m |= 1 << i
+	return m
+
+func _visual(x: int, y: int) -> Vector2i:
 	var k := kinds[y * w + x]
+	var hsh := absi((x * 73856093) ^ (y * 19349663))
 	match k:
 		MapPalette.GRASS:
-			var hsh := (x * 73856093) ^ (y * 19349663)
-			return MapPalette.V_GRASS2 if absi(hsh) % 7 == 0 else MapPalette.V_GRASS
-		MapPalette.ROAD: return MapPalette.V_ROAD
-		MapPalette.PATH: return MapPalette.V_PATH
+			var up := _k(x, y - 1)
+			if up == MapPalette.TREE or up == MapPalette.BUILDING or up == MapPalette.DOOR:
+				return Art.tile("grass_shadow")
+			return Art.tile("grass", [0, 0, 0, 0, 0, 0, 1, 1, 2, 3][hsh % 10])
+		MapPalette.FLOWERS: return Art.tile("flowers", hsh % 2)
+		MapPalette.ROAD: return Art.tile("road", _mask_ground(x, y))
+		MapPalette.PATH: return Art.tile("path", _mask_ground(x, y))
+		MapPalette.FIELD: return Art.tile("field", _mask_ground(x, y))
+		MapPalette.SAND: return Art.tile("sand", _mask_ground(x, y))
+		MapPalette.WATER: return Art.tile("water", _mask(x, y, MapPalette.WATER, MapPalette.BRIDGE))
+		MapPalette.TREE: return Art.tile("tree", _mask(x, y, MapPalette.TREE))
 		MapPalette.BUILDING:
-			var below := kind_at(Vector2i(x, y + 1))
-			return MapPalette.V_ROOF if below == MapPalette.BUILDING or below == MapPalette.DOOR else MapPalette.V_WALL
-		MapPalette.WATER:
-			return MapPalette.V_WATER_EDGE if kind_at(Vector2i(x, y - 1)) != MapPalette.WATER and y > 0 else MapPalette.V_WATER
-		MapPalette.TREE: return MapPalette.V_TREE
-		MapPalette.FIELD: return MapPalette.V_FIELD
-		MapPalette.SAND: return MapPalette.V_SAND
-		MapPalette.BRIDGE: return MapPalette.V_BRIDGE
-		MapPalette.FENCE: return MapPalette.V_FENCE
-		MapPalette.DOOR: return MapPalette.V_DOOR
-		MapPalette.FLOWERS: return MapPalette.V_FLOWERS
-		MapPalette.RAIL: return MapPalette.V_RAIL
-		MapPalette.ROCK: return MapPalette.V_ROCK
-		MapPalette.DFLOOR: return MapPalette.V_DFLOOR
+			var below := _k(x, y + 1)
+			if below == MapPalette.BUILDING or below == MapPalette.DOOR:
+				return Art.tile("roof", _mask(x, y, MapPalette.BUILDING, MapPalette.DOOR))
+			var open := (~_mask(x, y, MapPalette.BUILDING, MapPalette.DOOR) >> 3 & 1) | (~_mask(x, y, MapPalette.BUILDING, MapPalette.DOOR) & 2)
+			return Art.tile("wall", open | (4 if hsh % 3 == 0 else 0))
+		MapPalette.DOOR:
+			var m := _mask(x, y, MapPalette.BUILDING, MapPalette.DOOR)
+			return Art.tile("door", ((~m >> 3) & 1) | (~m & 2))
+		MapPalette.BRIDGE: return Art.tile("bridge")
+		MapPalette.FENCE: return Art.tile("fence")
+		MapPalette.RAIL: return Art.tile("rail")
+		MapPalette.ROCK: return Art.tile("rock")
+		MapPalette.DFLOOR: return Art.tile("dfloor")
 		MapPalette.DWALL:
-			var b := kind_at(Vector2i(x, y + 1))
-			return MapPalette.V_DWALL if b != MapPalette.DWALL and b != MapPalette.ROCK else MapPalette.V_DWALL_TOP
-		MapPalette.LOCKED: return MapPalette.V_LOCKED
-		MapPalette.CAVE: return MapPalette.V_CAVE
-		MapPalette.EXIT: return MapPalette.V_EXIT
-	return MapPalette.V_GRASS
+			var b := _k(x, y + 1)
+			return Art.tile("dwall") if b != MapPalette.DWALL and b != MapPalette.ROCK else Art.tile("dwall_top")
+		MapPalette.LOCKED: return Art.tile("locked")
+		MapPalette.CAVE: return Art.tile("cave")
+		MapPalette.EXIT: return Art.tile("exit")
+	return Art.tile("grass")
 
 func _paint(x: int, y: int) -> void:
-	var v := _visual(x, y)
-	tilemap.set_cell(Vector2i(x, y), 0, Vector2i(v % Art.ATLAS_COLS, v / Art.ATLAS_COLS))
+	tilemap.set_cell(Vector2i(x, y), 0, _visual(x, y))
 
 # ---------------------------------------------------------------- collision
 

@@ -9,16 +9,24 @@ var anim_t := 0.0
 var swing_t := 0.0
 var swing_hits := {}
 var sword: Sprite2D
+var arc: Sprite2D
 var cam: Camera2D
 var dead := false
 
 func _ready() -> void:
 	box = Vector2(10, 7)
 	hurt_size = Vector2(10, 13)
+	add_shadow(12)
 	sprite = Sprite2D.new()
 	sprite.texture = Art.player_frames["down"][0]
-	sprite.position = Vector2(0, -4)
+	sprite.position = Vector2(0, -7)
 	add_child(sprite)
+	arc = Sprite2D.new()
+	arc.texture = Art.swing_arc
+	arc.position = Vector2(0, -5)
+	arc.visible = false
+	arc.z_index = 2
+	add_child(arc)
 	sword = Sprite2D.new()
 	sword.texture = Art.sword_texture
 	sword.offset = Vector2(0, -4)
@@ -111,10 +119,15 @@ func _update_swing(delta: float) -> void:
 	sword.position = origin
 	sword.rotation = facing.angle() + PI / 2.0 + lerpf(-1.3, 1.1, p)
 	sword.z_index = -1 if facing == Vector2.UP else 1
+	arc.visible = true
+	arc.rotation = facing.angle()
+	arc.modulate.a = 1.0 - p * 0.7
+	arc.scale = Vector2.ONE * (0.8 + p * 0.25)
 	var center := position + origin + facing * 11.0
 	world.sword_hit(Rect2(center - Vector2(10, 10), Vector2(20, 20)), self)
 	if swing_t <= 0.0:
 		sword.visible = false
+		arc.visible = false
 
 func take_damage(amount: int, from: Vector2) -> void:
 	if invuln > 0.0 or dead or Game.boss_defeated:
@@ -129,6 +142,7 @@ func take_damage(amount: int, from: Vector2) -> void:
 	if Game.hp <= 0:
 		dead = true
 		sword.visible = false
+		arc.visible = false
 		sprite.visible = true
 		Sfx.stop_music()
 		world.after(1.2, func(): Game.main.game_over())

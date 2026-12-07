@@ -32,24 +32,36 @@ func _process(delta: float) -> void:
 	msg_t = maxf(msg_t - delta, 0.0)
 	drawer.queue_redraw()
 
+func _text(pos: Vector2, t: String, size := 8, col := Color.WHITE) -> void:
+	var font := ThemeDB.fallback_font
+	drawer.draw_string_outline(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 3, Color(0.12, 0.06, 0.1))
+	drawer.draw_string(font, pos, t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+func _slot(c: Vector2, label: String, item: Texture2D) -> void:
+	drawer.draw_circle(c, 11.0, Color(0.22, 0.12, 0.1))
+	drawer.draw_circle(c, 10.0, Color(0.93, 0.84, 0.56))
+	drawer.draw_circle(c, 8.0, Color(0.99, 0.95, 0.78))
+	if item:
+		drawer.draw_set_transform(c, PI / 4.0, Vector2(0.9, 0.9))
+		drawer.draw_texture(item, -item.get_size() / 2.0)
+		drawer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_text(c + Vector2(4, 11), label, 7, Color(1, 0.9, 0.4))
+
 func _draw_hud() -> void:
 	var font := ThemeDB.fallback_font
 	var hearts := Game.max_hp / 2
-	drawer.draw_rect(Rect2(2, 2, maxi(hearts * 9 + 5, 66), 25), Color(0, 0, 0, 0.45))
 	for i in hearts:
 		var v := Game.hp - i * 2
 		var tex: Texture2D = Art.heart_full if v >= 2 else (Art.heart_half if v == 1 else Art.heart_empty)
-		drawer.draw_texture(tex, Vector2(5 + i * 9, 4))
-	drawer.draw_texture(Art.coin_tex, Vector2(5, 15))
-	drawer.draw_string_outline(font, Vector2(15, 22), "%d" % Game.coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color.BLACK)
-	drawer.draw_string(font, Vector2(15, 22), "%d" % Game.coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
-	drawer.draw_texture(Art.key_tex, Vector2(36, 14))
-	drawer.draw_string_outline(font, Vector2(46, 22), "%d" % Game.keys, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 2, Color.BLACK)
-	drawer.draw_string(font, Vector2(46, 22), "%d" % Game.keys, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
-	if Game.has_sword:
-		drawer.draw_set_transform(Vector2(60, 20), PI / 4.0, Vector2(0.7, 0.7))
-		drawer.draw_texture(Art.sword_texture, Vector2(-2.5, -7))
-		drawer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		drawer.draw_texture(tex, Vector2(6 + (i % 10) * 8, 5 + (i / 10) * 8))
+	var y := 5 + int(ceil(hearts / 10.0)) * 8 + 2
+	drawer.draw_texture(Art.coin_tex, Vector2(6, y))
+	_text(Vector2(16, y + 7), "%d" % Game.coins)
+	if Game.keys > 0:
+		drawer.draw_texture(Art.key_tex, Vector2(36, y))
+		_text(Vector2(46, y + 7), "%d" % Game.keys)
+	_slot(Vector2(281, 15), "B", null)
+	_slot(Vector2(305, 20), "A", Art.sword_texture if Game.has_sword else null)
 	if msg_t > 0.0:
 		var a := minf(1.0, msg_t * 2.0)
 		drawer.draw_string_outline(font, Vector2(0, 112), msg, HORIZONTAL_ALIGNMENT_CENTER, 320, 8, 3, Color(0, 0, 0, a))

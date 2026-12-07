@@ -31,6 +31,7 @@ func setup(k: String) -> void:
 
 func _ready() -> void:
 	frames = Art.enemy_frames[kind]
+	add_shadow(12)
 	sprite = Sprite2D.new()
 	sprite.texture = frames[0]
 	sprite.position = Vector2(0, -4)

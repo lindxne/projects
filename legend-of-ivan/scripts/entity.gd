@@ -9,6 +9,13 @@ var knock := Vector2.ZERO
 var invuln := 0.0
 var sprite: Sprite2D
 
+func add_shadow(width: float) -> void:
+	var s := Sprite2D.new()
+	s.texture = Art.shadow_tex
+	s.scale = Vector2(width / 14.0, 1.0)
+	s.position = Vector2(0, 1)
+	add_child(s)
+
 func feet_rect(at: Vector2 = position) -> Rect2:
 	return Rect2(at - box * 0.5, box)
 
