@@ -650,7 +650,7 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int 
 MainView::MainView (LindonatorProcessor& p) : proc (p)
 {
     setLookAndFeel (&lnf);
-    for (auto* s : { &dose, &mix, &output, &chopAmount, &chopRepeat, &chopReverse, &slowSpeed, &slowWarp })
+    for (auto* s : std::initializer_list<juce::Slider*> { &dose, &mix, &output, &chopAmount, &chopRepeat, &chopReverse, &slowSpeed, &slowWarp })
     {
         s->setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         s->setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -663,7 +663,6 @@ MainView::MainView (LindonatorProcessor& p) : proc (p)
     {
         s->setSliderStyle (juce::Slider::LinearHorizontal);
         s->getProperties().set ("fader", true);
-        s->setVelocityModeParameters (1.0, 1, 0.0, true, juce::ModifierKeys::shiftModifier);
         s->onValueChange = [this] { repaint (slowCard().toNearestInt()); };
     }
     for (auto* s : { &mix, &output })

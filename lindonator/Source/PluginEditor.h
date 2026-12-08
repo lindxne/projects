@@ -47,6 +47,31 @@ private:
     float lastTime = -1.0f;
 };
 
+// Horizontal fader: click or drag sets the value under the mouse, Shift drags at a sixth of the speed without jumping.
+struct Fader : juce::Slider
+{
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        fineX = e.position.x;
+        setSliderSnapsToMousePosition (! e.mods.isShiftDown());
+        juce::Slider::mouseDown (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isShiftDown())
+            return juce::Slider::mouseDrag (e);
+        const double span = (getMaximum() - getMinimum()) / juce::jmax (1.0, (double) getWidth());
+        setValue (getValue() + (e.position.x - fineX) * span / 6.0, juce::sendNotificationSync);
+        fineX = e.position.x;
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        juce::Slider::mouseUp (e);
+        setSliderSnapsToMousePosition (true);
+    }
+    float fineX = 0.0f;
+};
+
 class LookAndFeel : public juce::LookAndFeel_V4
 {
 public:
@@ -133,7 +158,8 @@ private:
     Backdrop backdrop;
     std::array<juce::Image, numStates + 1> thumbs;
     juce::Image grain;
-    juce::Slider dose, mix, output, chopAmount, chopRepeat, chopReverse, slowSpeed, slowWarp;
+    juce::Slider dose, mix, output, chopAmount, chopRepeat, chopReverse;
+    Fader slowSpeed, slowWarp;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> doseAtt, mixAtt, outAtt, chopAtt, chopRepeatAtt, chopReverseAtt, slowAtt, warpAtt;
     std::unique_ptr<juce::ParameterAttachment> stateAtt, tuningAtt, chopRateAtt, chopOnAtt;
     bool chopEnabled = true;
