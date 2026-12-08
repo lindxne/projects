@@ -52,24 +52,38 @@ struct Fader : juce::Slider
 {
     void mouseDown (const juce::MouseEvent& e) override
     {
-        fineX = e.position.x;
-        setSliderSnapsToMousePosition (! e.mods.isShiftDown());
+        lastX = e.position.x;
+        fine = e.mods.isShiftDown();
+        setSliderSnapsToMousePosition (! fine);
         juce::Slider::mouseDown (e);
+        fineValue = getValue();
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (! e.mods.isShiftDown())
-            return juce::Slider::mouseDrag (e);
-        const double span = (getMaximum() - getMinimum()) / juce::jmax (1.0, (double) getWidth());
-        setValue (getValue() + (e.position.x - fineX) * span / 6.0, juce::sendNotificationSync);
-        fineX = e.position.x;
+        fine = fine || e.mods.isShiftDown();
+        if (fine) // once Shift was used, stay relative so pressing or releasing it never jumps
+        {
+            const double span = (getMaximum() - getMinimum()) / juce::jmax (1.0, (double) getWidth());
+            fineValue = juce::jlimit (getMinimum(), getMaximum(),
+                                      fineValue + (e.position.x - lastX) * span / (e.mods.isShiftDown() ? 6.0 : 1.0));
+            setValue (fineValue, juce::sendNotificationSync); // fineValue keeps sub-step moves so slow drags add up
+        }
+        else
+        {
+            juce::Slider::mouseDrag (e);
+            fineValue = getValue();
+        }
+        lastX = e.position.x;
     }
     void mouseUp (const juce::MouseEvent& e) override
     {
         juce::Slider::mouseUp (e);
         setSliderSnapsToMousePosition (true);
+        fine = false;
     }
-    float fineX = 0.0f;
+    float lastX = 0.0f;
+    double fineValue = 0.0;
+    bool fine = false;
 };
 
 class LookAndFeel : public juce::LookAndFeel_V4
