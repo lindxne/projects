@@ -341,7 +341,7 @@ void Engine::processSub (float* l, float* r, int n)
 
     // 9. stutter / chop (slice repeats on a tempo grid, optionally reversed)
     {
-        const float prob = cur[Stutter];
+        const float prob = tgt[Stutter] > 0.0f ? cur[Stutter] : 0.0f; // off (or bypassed) stops slicing at once, not after smoothing
         const double grid = juce::jlimit (1.0, 8.0, (double) tgt[StutGrid]);
         const int lineSize = stutLine[0].size();
         if (! repeating && stutEnv <= 0.0f) // a running slice keeps the length it was captured with
