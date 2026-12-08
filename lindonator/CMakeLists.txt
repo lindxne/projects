@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Lindonator VERSION 0.4.0)
+project(Lindonator VERSION 0.4.1)
 
 set(CMAKE_CXX_STANDARD 17)
 # static MSVC runtime: the plugin loads on machines without the VC++ redistributable

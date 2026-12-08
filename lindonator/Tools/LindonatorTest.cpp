@@ -189,6 +189,46 @@ int main()
         CHECK (sl[lnd::Wow] >= 0.3f - 1e-4f && sl[lnd::LpHz] <= 16000.0f, "slow tape tone / warp");
     }
 
+    // CHOP off bypasses every slice, the state's own too, and keeps the CHOP settings
+    {
+        LindonatorProcessor p;
+        p.prepareToPlay (48000.0, 512);
+        setParam (p, "state", (float) lnd::State::Lean + 1.0f);
+        setParam (p, "dose", 100.0f);
+        setParam (p, "chop", 60.0f);
+        setParam (p, "chopRepeat", 4.0f);
+        CHECK (p.makeTarget()[lnd::Stutter] > 0.5f, "chop on slices");
+        setParam (p, "chopOn", 0.0f);
+        CHECK (! p.isChopEnabled() && p.makeTarget()[lnd::Stutter] == 0.0f, "chop off removes all slicing");
+        setParam (p, "chop", 0.0f);
+        CHECK (p.makeTarget()[lnd::Stutter] == 0.0f, "chop off removes state slicing");
+        setParam (p, "chop", 60.0f);
+        setParam (p, "chopOn", 1.0f);
+        CHECK (std::abs (p.makeTarget()[lnd::Stutter] - 0.6f) < 1e-4f && p.makeTarget()[lnd::StutRepeats] == 4.0f, "chop on restores settings");
+
+        setParam (p, "state", 0.0f);
+        setParam (p, "chopOn", 0.0f);
+        juce::AudioBuffer<float> buf (2, 512);
+        juce::MidiBuffer midi;
+        float diff = 0.0f;
+        for (int b = 0; b < 200; ++b)
+        {
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < 512; ++i)
+                    buf.setSample (c, i, 0.4f * std::sin ((float) (b * 512 + i) * 0.0021f));
+            juce::AudioBuffer<float> ref (buf);
+            p.processBlock (buf, midi);
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < 512; ++i)
+                    diff = juce::jmax (diff, std::abs (buf.getSample (c, i) - ref.getSample (c, i)));
+        }
+        std::printf ("clean+chop off max diff %.5f\n", diff);
+        CHECK (diff < 1e-3f, "chop off on Clean passes audio through");
+
+        p.setCurrentProgram (1);
+        CHECK (p.isChopEnabled(), "program load turns chop back on");
+    }
+
     // programs: Clean, factory presets, then states x stages
     {
         LindonatorProcessor p;

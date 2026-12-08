@@ -8,6 +8,26 @@ namespace
 using juce::Colour;
 using juce::Rectangle;
 
+juce::uint64 hashMix (juce::uint64 h, juce::uint64 v) { return (h ^ v) * 1099511628211ull; }
+
+juce::uint64 paramKey (juce::AudioProcessor& p)
+{
+    juce::uint64 h = 1469598103934665603ull;
+    for (auto* prm : p.getParameters())
+        h = hashMix (h, (juce::uint64) juce::roundToInt (prm->getValue() * 100000.0f));
+    return h;
+}
+
+juce::PropertiesFile::Options settingsOptions()
+{
+    juce::PropertiesFile::Options o;
+    o.applicationName = "Lindonator";
+    o.filenameSuffix = ".settings";
+    o.folderName = "Lindonator";
+    o.osxLibrarySubFolder = "Application Support";
+    return o;
+}
+
 juce::Typeface::Ptr load (const char* data, int size) { return juce::Typeface::createSystemTypefaceFor (data, (size_t) size); }
 
 // ---------- procedural texture helpers ----------
@@ -563,7 +583,12 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int 
             }
             case (int) State::Origin:
             {
-                juce::DropShadow (Colour (0x55000000), big ? 26 : 10, { 0, big ? 8 : 3 }).drawForPath (g, [&] { juce::Path p; p.addEllipse (body); return p; }());
+                {
+                    const auto sh = body.translated (0.0f, big ? 8.0f : 3.0f).expanded (big ? 22.0f : 8.0f);
+                    g.setGradientFill (juce::ColourGradient (Colour (0x55000000), sh.getCentreX(), sh.getCentreY(), Colour (0x00000000),
+                                                             sh.getRight(), sh.getCentreY(), true));
+                    g.fillEllipse (sh);
+                }
                 g.setGradientFill (juce::ColourGradient (Colour (0xffffffff), c.x, body.getY(), Colour (0xffe9e6e4), c.x, body.getBottom(), false));
                 g.fillEllipse (body);
                 break;
@@ -623,6 +648,10 @@ MainView::MainView (LindonatorProcessor& p) : proc (p)
     chopRateAtt = std::make_unique<juce::ParameterAttachment> (*proc.apvts.getParameter ("chopRate"), [this] (float v) { chopRateIndex = (int) v; repaint(); });
     tuningAtt->sendInitialUpdate();
     chopRateAtt->sendInitialUpdate();
+    chopOnAtt = std::make_unique<juce::ParameterAttachment> (*proc.apvts.getParameter ("chopOn"), [this] (float v) { chopEnabled = v >= 0.5f; repaint(); });
+    chopOnAtt->sendInitialUpdate();
+    if (auto settings = std::make_unique<juce::PropertiesFile> (settingsOptions()))
+        fxMode = juce::jlimit (0, 2, settings->getIntValue ("fx", 1));
     dose.onValueChange = [this] { repaint(); };
 
     // state thumbnails
@@ -739,6 +768,44 @@ void MainView::timerCallback()
    #endif
     time += 1.0f / 30.0f;
     level = proc.getOutputLevel();
+    // full repaints only when something changed or the animation is due; the meter alone repaints every tick
+    const auto key = uiKey();
+    const bool animDue = isAnimated() && time - lastFullTime >= fxInterval() - 0.001f;
+    if (key != lastKey || animDue)
+    {
+        bgStale = bgStale || animDue;
+        lastKey = key;
+        lastFullTime = time;
+        repaint();
+    }
+    else if (std::abs (level - lastLevel) > 0.0005f)
+        repaint (850, 30, 132, 18);
+    lastLevel = level;
+}
+
+juce::uint64 MainView::uiKey() const
+{
+    juce::uint64 h = paramKey (proc);
+    for (int v : { vis, stateIndex, hoverRow, hoverStage, hoverTuning, hoverChop, hoverPreset, hoverBar, dragBar, fxMode,
+                   proc.getCurrentProgram(), proc.userPresetName.hashCode(), (int) proc.look.active, (int) (lookEditor != nullptr) })
+        h = hashMix (h, (juce::uint64) (juce::uint32) v);
+    return h;
+}
+
+bool MainView::isAnimated() const
+{
+    const int v = proc.look.active ? customVis : stateIndex;
+    return fxMode != 2 && v != (int) State::Alco && v != (int) State::Molly;
+}
+
+float MainView::fxInterval() const { return fxMode == 0 ? 1.0f / 30.0f : 1.0f / 12.0f; }
+
+void MainView::setFxMode (int m)
+{
+    fxMode = juce::jlimit (0, 2, m);
+    if (auto settings = std::make_unique<juce::PropertiesFile> (settingsOptions()))
+        settings->setValue ("fx", fxMode);
+    bgStale = true;
     repaint();
 }
 
@@ -802,7 +869,7 @@ void MainView::openLookEditor()
     }
     proc.look.active = true;
     lookEditor = std::make_unique<LookEditor> (proc.look, lookTheme);
-    lookEditor->onChange = [this] { lookImg = {}; repaint(); };
+    lookEditor->onChange = [this] { lookImg = {}; bgStale = true; repaint(); };
     lookEditor->onCancel = [this] { closeLookEditor (false); };
     lookEditor->onSave = [this] (const juce::String& name)
     {
@@ -1085,6 +1152,13 @@ void MainView::paintHeader (juce::Graphics& g)
     g.setColour (sf.lineWidth > 0.0f ? sf.line : sf.text.withAlpha (0.15f));
     g.drawRoundedRectangle (sv.reduced (0.5f), juce::jmin (th.radius, 16.0f), 1.0f);
     drawText (g, "SAVE", sv, f.manropeBold, 12.0f, lookEditor != nullptr ? sf.onAccent : sf.text, juce::Justification::centred, 0.15f);
+    const auto fx = fxButton();
+    g.setColour (sf.fill.isTransparent() ? juce::Colours::black.withAlpha (hoverPreset == 4 ? 0.4f : 0.3f) : sf.fill);
+    g.fillRoundedRectangle (fx, juce::jmin (th.radius, 16.0f));
+    g.setColour (sf.lineWidth > 0.0f ? sf.line : sf.text.withAlpha (hoverPreset == 4 ? 0.35f : 0.15f));
+    g.drawRoundedRectangle (fx.reduced (0.5f), juce::jmin (th.radius, 16.0f), 1.0f);
+    static const char* const fxNames[] = { "FX SMOOTH", "FX ECO", "FX STILL" };
+    drawText (g, fxNames[fxMode], fx, f.manropeBold, 11.0f, sf.text, juce::Justification::centred, 0.1f);
 
     const Rectangle<float> m (856, 36, 120, 6);
     g.setColour (th.ink.withAlpha (0.18f));
@@ -1217,10 +1291,16 @@ void MainView::paintCentre (juce::Graphics& g)
         g.setColour (cs.text.withAlpha (0.14f));
         g.drawRoundedRectangle (card.reduced (0.5f), juce::jmin (th.radius, 12.0f), 1.0f);
     }
-    const bool chopOn = chopAmount.getValue() > 0.0;
+    const bool slicing = chopEnabled && chopAmount.getValue() > 0.0;
     drawText (g, "CHOP", { 316, 622, 80, 16 }, f.manropeBold, 11.0f, cs.text, juce::Justification::centredLeft, 0.2f);
-    drawText (g, chopOn ? juce::String ("slicing on") : juce::String ("off - turn AMOUNT"), { 370, 622, 166, 16 },
-              f.manrope, 10.5f, chopOn ? cs.accent.withAlpha (0.95f) : cs.dim, juce::Justification::centredLeft);
+    {
+        const auto t = chopToggle();
+        g.setColour (chopEnabled ? cs.accent : cs.text.withAlpha (hoverChop == 4 ? 0.2f : 0.1f));
+        g.fillRoundedRectangle (t, t.getHeight() * 0.5f);
+        drawText (g, chopEnabled ? "ON" : "OFF", t, f.manropeBold, 11.0f, chopEnabled ? cs.onAccent : cs.text, juce::Justification::centred, 0.1f);
+    }
+    drawText (g, ! chopEnabled ? juce::String ("bypassed - no slicing") : slicing ? juce::String ("slicing on") : juce::String ("turn AMOUNT"),
+              { 422, 622, 120, 16 }, f.manrope, 10.5f, slicing ? cs.accent.withAlpha (0.95f) : cs.dim, juce::Justification::centredLeft);
     const float rad = juce::jmin (th.radius, 9.0f);
     for (int i = 0; i < 4; ++i)
     {
@@ -1313,7 +1393,34 @@ void MainView::paint (juce::Graphics& g)
     lnf.state = vis;
     lnf.stage = stageForDose (proc.getDose01());
     lnf.time = time;
-    paintBackground (g);
+    const float scale = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const auto pk = (vis == noState || vis == customVis) ? paramKey (proc) : 0;
+    if (bgCache.isNull() || bgStale || bgVis != vis || std::abs (bgScale - scale) > 0.01f || pk != bgKey)
+    {
+        // the background is soft (gradients, blurred noise): compose it at half resolution, upscale once into the cache
+        const int w = juce::roundToInt ((float) getWidth() * scale), h = juce::roundToInt ((float) getHeight() * scale);
+        const float lowScale = juce::jmax (0.6f, 0.5f * scale);
+        const int lw = juce::roundToInt ((float) getWidth() * lowScale), lh = juce::roundToInt ((float) getHeight() * lowScale);
+        if (bgCache.getWidth() != w || bgCache.getHeight() != h)
+            bgCache = juce::Image (juce::Image::RGB, w, h, false, juce::SoftwareImageType());
+        if (bgLow.getWidth() != lw || bgLow.getHeight() != lh)
+            bgLow = juce::Image (juce::Image::RGB, lw, lh, false, juce::SoftwareImageType());
+        {
+            juce::Graphics low (bgLow);
+            low.addTransform (juce::AffineTransform::scale (lowScale));
+            paintBackground (low);
+        }
+        juce::Graphics bg (bgCache);
+        bg.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
+        bg.drawImage (bgLow, juce::Rectangle<float> (0.0f, 0.0f, (float) w, (float) h));
+        bgVis = vis;
+        bgScale = scale;
+        bgKey = pk;
+        bgTime = time;
+        bgStale = false;
+    }
+    g.setImageResamplingQuality (juce::Graphics::lowResamplingQuality);
+    g.drawImage (bgCache, getLocalBounds().toFloat());
     paintPanels (g);
     paintHeader (g);
     paintStates (g);
@@ -1425,6 +1532,16 @@ void MainView::mouseUp (const juce::MouseEvent& ev)
             chopRateAtt->setValueAsCompleteGesture ((float) i);
             return;
         }
+    if (chopToggle().contains (p))
+    {
+        chopOnAtt->setValueAsCompleteGesture (chopEnabled ? 0.0f : 1.0f);
+        return;
+    }
+    if (fxButton().contains (p))
+    {
+        setFxMode ((fxMode + 1) % 3);
+        return;
+    }
 
     const int prog = proc.getCurrentProgram();
     const int n = numFactoryPresets();
@@ -1505,6 +1622,10 @@ void MainView::mouseMove (const juce::MouseEvent& ev)
             hoverPreset = i;
     if (saveButton().contains (p))
         hoverPreset = 3;
+    if (fxButton().contains (p))
+        hoverPreset = 4;
+    if (chopToggle().contains (p))
+        hoverChop = 4;
     const int prevBar = hoverBar;
     hoverBar = -1;
     for (int i = 0; i < numModules; ++i)

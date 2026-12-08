@@ -95,7 +95,7 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
 
     static constexpr int baseWidth = 1040, baseHeight = 760;
-    void setAnimationTime (float t) { time = t; }
+    void setAnimationTime (float t) { time = t; bgStale = true; }
     void openLookEditor();
     static constexpr int customVis = -2; // visual id of a user look
 
@@ -115,7 +115,12 @@ private:
     juce::Rectangle<float> presetButton (int i) const; // 0 = prev, 1 = name, 2 = next
     juce::Rectangle<float> barArea (int i) const;
     juce::Rectangle<float> saveButton() const { return { 668, 20, 64, 32 }; }
-    void loadProgram (int program);
+    juce::Rectangle<float> fxButton() const { return { 740, 20, 104, 32 }; }
+    juce::Rectangle<float> chopToggle() const { return { 364, 618, 50, 24 }; }
+    juce::uint64 uiKey() const;
+    bool isAnimated() const;
+    float fxInterval() const;
+    void setFxMode (int m);    void loadProgram (int program);
     void closeLookEditor (bool keep);
     const Theme& theme();
     void paintLookBackground (juce::Graphics&);
@@ -127,7 +132,14 @@ private:
     juce::Image grain;
     juce::Slider dose, mix, output, chopAmount, chopRepeat, chopReverse, slowSpeed, slowWarp;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> doseAtt, mixAtt, outAtt, chopAtt, chopRepeatAtt, chopReverseAtt, slowAtt, warpAtt;
-    std::unique_ptr<juce::ParameterAttachment> stateAtt, tuningAtt, chopRateAtt;
+    std::unique_ptr<juce::ParameterAttachment> stateAtt, tuningAtt, chopRateAtt, chopOnAtt;
+    bool chopEnabled = true;
+    int fxMode = 1; // 0 smooth, 1 eco, 2 still
+    juce::Image bgCache, bgLow; // composed background, rebuilt only when it visibly changes
+    float bgTime = -1.0f, bgScale = 0.0f, lastFullTime = -1.0f, lastLevel = -1.0f;
+    int bgVis = -999;
+    bool bgStale = true;
+    juce::uint64 bgKey = 0, lastKey = 0;
     int stateIndex = noState, tuningIndex = 0, chopRateIndex = 1, hoverRow = -1, hoverStage = -1, hoverTuning = -1, hoverChop = -1, hoverPreset = -1;
     float time = 0.0f, level = 0.0f;
     int vis = noState, dragBar = -1, hoverBar = -1;

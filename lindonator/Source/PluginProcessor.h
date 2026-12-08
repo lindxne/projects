@@ -42,6 +42,7 @@ public:
     int getStateIndex() const;
     float getDose01() const;
     float getTuningHz() const;
+    bool isChopEnabled() const;
     lnd::EngineParams makeTarget() const; // state params + CHOP overlay
     juce::String getPresetLabel() const;
 
@@ -69,6 +70,7 @@ private:
     std::atomic<float>* mixParam = nullptr;
     std::atomic<float>* outputParam = nullptr;
     std::atomic<float>* chopParam = nullptr;
+    std::atomic<float>* chopOnParam = nullptr;
     std::atomic<float>* chopRateParam = nullptr;
     std::atomic<float>* chopRepeatParam = nullptr;
     std::atomic<float>* chopReverseParam = nullptr;

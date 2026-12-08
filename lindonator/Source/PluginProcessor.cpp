@@ -16,6 +16,7 @@ LindonatorProcessor::LindonatorProcessor()
     chopRateParam = apvts.getRawParameterValue ("chopRate");
     chopRepeatParam = apvts.getRawParameterValue ("chopRepeat");
     chopReverseParam = apvts.getRawParameterValue ("chopReverse");
+    chopOnParam = apvts.getRawParameterValue ("chopOn");
     slowParam = apvts.getRawParameterValue ("slow");
     warpParam = apvts.getRawParameterValue ("warp");
     for (int m = 0; m < lnd::numModules; ++m)
@@ -60,6 +61,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout LindonatorProcessor::createL
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "chopReverse", 1 }, "Chop Reverse",
                                                                    juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f,
                                                                    juce::AudioParameterFloatAttributes().withLabel ("%")));
+    params.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "chopOn", 1 }, "Chop On", true));
     params.push_back (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "slow", 1 }, "Slow",
                                                                    juce::NormalisableRange<float> (0.0f, 50.0f, 0.1f), 0.0f,
                                                                    juce::AudioParameterFloatAttributes().withLabel ("%")));
@@ -94,6 +96,7 @@ bool LindonatorProcessor::isBusesLayoutSupported (const BusesLayout& layouts) co
 
 int LindonatorProcessor::getStateIndex() const { return (int) stateParam->load() - 1; }
 float LindonatorProcessor::getDose01() const { return doseParam->load() * 0.01f; }
+bool LindonatorProcessor::isChopEnabled() const { return chopOnParam->load() >= 0.5f; }
 float LindonatorProcessor::getTuningHz() const { return tuningHzForIndex ((int) tuningParam->load()); }
 
 lnd::EngineParams LindonatorProcessor::makeTarget() const
@@ -125,13 +128,15 @@ lnd::EngineParams LindonatorProcessor::makeTarget() const
     for (int m = 0; m < lnd::numModules; ++m)
         trims[m] = trimParams[(size_t) m]->load() * 0.01f;
     lnd::applyTrims (e, trims);
+    if (! isChopEnabled())
+        e[lnd::Stutter] = 0.0f; // CHOP off: no slicing at all, including the state's own
     return e;
 }
 
 bool LindonatorProcessor::matchesPreset (const lnd::Preset& p) const
 {
     const auto near = [] (float a, float b) { return std::abs (a - b) < 0.5f; };
-    if ((int) stateParam->load() != p.stateChoice || ! near (chopParam->load(), p.chop) || ! near (slowParam->load(), p.slow)
+    if (! isChopEnabled() || (int) stateParam->load() != p.stateChoice || ! near (chopParam->load(), p.chop) || ! near (slowParam->load(), p.slow)
         || ! near (warpParam->load(), p.warp))
         return false;
     for (auto* t : trimParams)
@@ -161,7 +166,7 @@ juce::String LindonatorProcessor::getPresetLabel() const
     auto name = s < 0 ? lnd::stateDisplayName (s) : lnd::stateDisplayName (s) + " " + juce::String (lnd::stageForDose (getDose01()));
     if (slowParam->load() > 0.0f || warpParam->load() > 0.0f)
         name += " + Slow";
-    return chopParam->load() > 0.0f ? name + " + Chop" : name;
+    return chopParam->load() > 0.0f && isChopEnabled() ? name + " + Chop" : name;
 }
 
 void LindonatorProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -244,6 +249,7 @@ void LindonatorProcessor::setCurrentProgram (int index)
     set ("chopRate", (float) p.chopRate);
     set ("chopRepeat", (float) p.chopRepeat);
     set ("chopReverse", p.chopReverse);
+    set ("chopOn", 1.0f);
     set ("slow", p.slow);
     set ("warp", p.warp);
     for (int m = 0; m < lnd::numModules; ++m)

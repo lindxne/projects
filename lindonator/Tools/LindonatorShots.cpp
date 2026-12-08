@@ -5,6 +5,40 @@
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    if (argc > 1 && juce::String (argv[1]) == "--bench")
+    {
+        // per-frame editor paint cost at 150% display scale: animation frame vs cached-background repaint vs meter-only repaint
+        for (int st = -1; st < lnd::numStates; ++st)
+        {
+            LindonatorProcessor proc;
+            proc.apvts.getParameter ("state")->setValueNotifyingHost (proc.apvts.getParameter ("state")->convertTo0to1 ((float) (st + 1)));
+            proc.apvts.getParameter ("dose")->setValueNotifyingHost (0.8f);
+            lnd::ui::MainView view (proc);
+            juce::Image img (juce::Image::ARGB, view.getWidth() * 3 / 2, view.getHeight() * 3 / 2, true, juce::SoftwareImageType());
+            const auto frame = [&] (bool animate, bool meterOnly)
+            {
+                juce::Graphics g (img);
+                g.addTransform (juce::AffineTransform::scale (1.5f));
+                if (meterOnly)
+                    g.reduceClipRegion (850, 30, 132, 18);
+                if (animate)
+                    view.setAnimationTime ((float) juce::Time::getMillisecondCounterHiRes() * 0.001f);
+                view.paintEntireComponent (g, true);
+            };
+            const auto ms = [&] (bool animate, bool meterOnly)
+            {
+                frame (animate, meterOnly);
+                const double t0 = juce::Time::getMillisecondCounterHiRes();
+                for (int i = 0; i < 20; ++i)
+                    frame (animate, meterOnly);
+                return (juce::Time::getMillisecondCounterHiRes() - t0) / 20.0;
+            };
+            const double a = ms (true, false), c = ms (false, false), m = ms (false, true);
+            std::printf ("%-24s animated %6.2f ms  cached %6.2f ms  meter %5.2f ms  | ui thread: smooth %4.0f  eco %4.0f  still %3.0f ms/s\n",
+                         lnd::stateDisplayName (st).toRawUTF8(), a, c, m, 30.0 * a, 12.0 * a + 18.0 * m, 30.0 * m);
+        }
+        return 0;
+    }
     const juce::File outDir (argc > 1 ? juce::String (argv[1]) : juce::File::getCurrentWorkingDirectory().getFullPathName());
     outDir.createDirectory();
 
