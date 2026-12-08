@@ -51,6 +51,8 @@ class LookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float start, float end, juce::Slider&) override;
+    void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
+                           juce::Slider::SliderStyle, juce::Slider&) override;
     int state = noState, stage = 0;
     float time = 0.0f;
     const Theme* theme = nullptr;
@@ -117,6 +119,7 @@ private:
     juce::Rectangle<float> saveButton() const { return { 668, 20, 64, 32 }; }
     juce::Rectangle<float> fxButton() const { return { 740, 20, 104, 32 }; }
     juce::Rectangle<float> chopToggle() const { return { 364, 618, 50, 24 }; }
+    juce::Rectangle<float> slowCard() const { return { 782, 630, 228, 102 }; }
     juce::uint64 uiKey() const;
     bool isAnimated() const;
     float fxInterval() const;

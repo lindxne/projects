@@ -620,6 +620,32 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int 
     g.drawLine ({ c.getPointOnCircumference (br * (big ? 0.78f : 0.45f), angle), c.getPointOnCircumference (br - (big ? 8.0f : 4.0f), angle) }, big ? 4.0f : 2.5f);
 }
 
+void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float minPos, float maxPos,
+                                    juce::Slider::SliderStyle style, juce::Slider& s)
+{
+    if (! s.getProperties().contains ("fader"))
+    {
+        LookAndFeel_V4::drawLinearSlider (g, x, y, w, h, pos, minPos, maxPos, style, s);
+        return;
+    }
+    const auto& sf = (theme != nullptr ? *theme : themeFor (state)).side;
+    const bool active = s.isMouseOverOrDragging();
+    const float cy = (float) y + (float) h * 0.5f, th = active ? 8.0f : 6.0f;
+    const Rectangle<float> track ((float) x, cy - th * 0.5f, (float) w, th);
+    g.setColour (sf.text.withAlpha (active ? 0.2f : 0.12f));
+    g.fillRoundedRectangle (track, th * 0.5f);
+    g.setColour (sf.accent);
+    g.fillRoundedRectangle (track.withRight (juce::jmax (track.getX() + th, pos)), th * 0.5f);
+    const float r = active ? 8.0f : 7.0f;
+    const auto thumb = Rectangle<float> (r * 2.0f, r * 2.0f).withCentre ({ pos, cy });
+    g.setColour (Colour (0x55000000));
+    g.fillEllipse (thumb.translated (0.0f, 1.5f));
+    g.setColour (sf.text);
+    g.fillEllipse (thumb);
+    g.setColour (sf.accent);
+    g.fillEllipse (thumb.reduced (r * 0.55f));
+}
+
 // ---------- view ----------
 MainView::MainView (LindonatorProcessor& p) : proc (p)
 {
@@ -632,6 +658,18 @@ MainView::MainView (LindonatorProcessor& p) : proc (p)
         s->setVelocityBasedMode (false);
         addAndMakeVisible (*s);
     }
+    // SLOW uses horizontal faders: the value sits under the mouse, Shift drags finely
+    for (auto* s : { &slowSpeed, &slowWarp })
+    {
+        s->setSliderStyle (juce::Slider::LinearHorizontal);
+        s->getProperties().set ("fader", true);
+        s->setVelocityModeParameters (1.0, 1, 0.0, true, juce::ModifierKeys::shiftModifier);
+        s->onValueChange = [this] { repaint (slowCard().toNearestInt()); };
+    }
+    for (auto* s : { &mix, &output })
+        s->onValueChange = [this] { repaint (790, 160, 220, 146); };
+    for (auto* s : { &chopAmount, &chopRepeat, &chopReverse })
+        s->onValueChange = [this] { repaint (530, 625, 230, 110); };
     dose.setMouseDragSensitivity (400);
     doseAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "dose", dose);
     mixAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "mix", mix);
@@ -641,6 +679,11 @@ MainView::MainView (LindonatorProcessor& p) : proc (p)
     chopReverseAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "chopReverse", chopReverse);
     slowAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "slow", slowSpeed);
     warpAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "warp", slowWarp);
+    const std::pair<juce::Slider*, const char*> resets[] = { { &dose, "dose" }, { &mix, "mix" }, { &output, "output" }, { &chopAmount, "chop" },
+                                                             { &chopRepeat, "chopRepeat" }, { &chopReverse, "chopReverse" },
+                                                             { &slowSpeed, "slow" }, { &slowWarp, "warp" } };
+    for (auto [s, id] : resets) // double-click returns a control to its default
+        s->setDoubleClickReturnValue (true, proc.apvts.getParameterRange (id).convertFrom0to1 (proc.apvts.getParameter (id)->getDefaultValue()));
 
     stateAtt = std::make_unique<juce::ParameterAttachment> (*proc.apvts.getParameter ("state"), [this] (float v) { stateIndex = (int) v - 1; repaint(); });
     tuningAtt = std::make_unique<juce::ParameterAttachment> (*proc.apvts.getParameter ("tuning"), [this] (float v) { tuningIndex = (int) v; repaint(); });
@@ -771,7 +814,8 @@ void MainView::timerCallback()
     // full repaints only when something changed or the animation is due; the meter alone repaints every tick
     const auto key = uiKey();
     const bool animDue = isAnimated() && time - lastFullTime >= fxInterval() - 0.001f;
-    if (key != lastKey || animDue)
+    const bool tintDue = (vis == noState || vis == customVis) && paramKey (proc) != bgKey && time - bgTime >= fxInterval() - 0.001f;
+    if (key != lastKey || animDue || tintDue)
     {
         bgStale = bgStale || animDue;
         lastKey = key;
@@ -925,8 +969,8 @@ void MainView::resized()
     chopAmount.setBounds (548, 638, 60, 60);
     chopRepeat.setBounds (614, 638, 60, 60);
     chopReverse.setBounds (680, 638, 60, 60);
-    slowSpeed.setBounds (874, 652, 56, 56);
-    slowWarp.setBounds (944, 652, 56, 56);
+    slowSpeed.setBounds (788, 672, 216, 20);
+    slowWarp.setBounds (788, 706, 216, 20);
 }
 
 void MainView::paintBackground (juce::Graphics& g)
@@ -1370,19 +1414,20 @@ void MainView::paintControls (juce::Graphics& g)
     }
 
     // SLOW card
-    const Rectangle<float> card (782, 630, 228, 102);
+    const auto card = slowCard();
     g.setColour (sf.text.withAlpha (0.06f));
     g.fillRoundedRectangle (card, juce::jmin (th.radius, 12.0f));
-    drawText (g, "SLOW", { 796, 642, 70, 16 }, f.manropeBold, 11.0f, sf.text, juce::Justification::centredLeft, 0.2f);
-    drawText (g, juce::String ("pitch down\nlike tape"), { 796, 662, 76, 30 }, f.manrope, 10.0f, sf.dim, juce::Justification::topLeft);
-    const std::pair<const char*, juce::Slider*> knobs[] = { { "SPEED", &slowSpeed }, { "WARP", &slowWarp } };
-    for (auto [label, s] : knobs)
+    drawText (g, "SLOW", { 796, 638, 60, 16 }, f.manropeBold, 11.0f, sf.text, juce::Justification::centredLeft, 0.2f);
+    drawText (g, "tape slowdown", { 850, 638, 150, 16 }, f.manrope, 10.0f, sf.dim, juce::Justification::centredRight);
+    const float slow = (float) slowSpeed.getValue(), warp = (float) slowWarp.getValue();
+    const juce::String speedText = slow < 0.05f ? juce::String ("off")
+                                                : "-" + juce::String (slow, 1) + "%   " + juce::String (12.0f * std::log2 (1.0f - slow * 0.01f), 1) + " st";
+    const juce::String warpText = warp < 0.05f ? juce::String ("off") : juce::String (juce::roundToInt (warp)) + "%";
+    const std::tuple<const char*, juce::String, float> rows[] = { { "SPEED", speedText, 658.0f }, { "WARP", warpText, 692.0f } };
+    for (auto& [label, value, y] : rows)
     {
-        const auto b = s->getBounds().toFloat();
-        drawText (g, label, { b.getX() - 6.0f, 636.0f, b.getWidth() + 12.0f, 16.0f }, f.manropeBold, 9.5f, sf.dim, juce::Justification::centred, 0.1f);
-        const auto v = s == &slowSpeed ? (s->getValue() > 0.05 ? "-" : "") + juce::String (juce::roundToInt (s->getValue())) + "%"
-                                       : juce::String (juce::roundToInt (s->getValue())) + "%";
-        drawText (g, v, { b.getX() - 6.0f, 708.0f, b.getWidth() + 12.0f, 16.0f }, f.manropeBold, 11.5f, sf.text, juce::Justification::centred);
+        drawText (g, label, { 796, y, 60, 14 }, f.manropeBold, 9.5f, sf.dim, juce::Justification::centredLeft, 0.1f);
+        drawText (g, value, { 856, y, 144, 14 }, f.manropeBold, 10.5f, value == "off" ? sf.dim : sf.text, juce::Justification::centredRight);
     }
 }
 
@@ -1395,7 +1440,8 @@ void MainView::paint (juce::Graphics& g)
     lnf.time = time;
     const float scale = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const auto pk = (vis == noState || vis == customVis) ? paramKey (proc) : 0;
-    if (bgCache.isNull() || bgStale || bgVis != vis || std::abs (bgScale - scale) > 0.01f || pk != bgKey)
+    const bool tintDue = pk != bgKey && time - bgTime >= fxInterval() - 0.001f; // knob-driven tint follows at the FX rate, not per mouse move
+    if (bgCache.isNull() || bgStale || bgVis != vis || std::abs (bgScale - scale) > 0.01f || tintDue)
     {
         // the background is soft (gradients, blurred noise): compose it at half resolution, upscale once into the cache
         const int w = juce::roundToInt ((float) getWidth() * scale), h = juce::roundToInt ((float) getHeight() * scale);
