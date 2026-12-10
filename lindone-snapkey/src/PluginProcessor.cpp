@@ -211,9 +211,38 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
         beatState.bitsPerSample,
         startSample);
 
-    beatState.isTrimmed = res.success && res.trimmedSamples > 0;
-    beatState.lastTrimmedMs = res.trimmedMs;
-    beatState.statusMessage = res.message;
+    if (!res.success)
+    {
+        beatState.statusMessage = res.message;
+        return;
+    }
+
+    if (res.trimmedSamples > 0)
+    {
+        beatState.isTrimmed = true;
+        beatState.lastTrimmedMs = res.trimmedMs;
+        beatState.statusMessage = res.message;
+    }
+    else if (beatState.isTrimmed)
+    {
+        // Re-trimming to 0 samples restores the untouched original on disk
+        juce::String err;
+        if (snapkey::AudioTrimmer::restoreOriginalInPlace(beatState.file, beatState.originalBytes, err))
+        {
+            beatState.isTrimmed = false;
+            beatState.lastTrimmedMs = 0.0;
+            beatState.statusMessage = "Trim set to 0 ms - restored original file.";
+        }
+        else
+        {
+            beatState.statusMessage = err;
+        }
+    }
+    else
+    {
+        beatState.lastTrimmedMs = 0.0;
+        beatState.statusMessage = res.message;
+    }
 }
 
 void LindoneSnapkeyProcessor::restoreOriginalFile()
