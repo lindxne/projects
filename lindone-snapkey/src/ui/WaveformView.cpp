@@ -14,23 +14,39 @@ void WaveformView::setWaveformData(const juce::AudioBuffer<float>& buffer,
                                    double sr,
                                    int trim)
 {
-    sourceBuffer = &buffer;
     sampleRate = sr > 0.0 ? sr : 44100.0;
     totalSamples = buffer.getNumSamples();
     trimSample = std::clamp(trim, 0, std::max(0, totalSamples - 1));
     hasFile = totalSamples > 0;
-    rebuildPeaks();
+
+    if (hasFile)
+    {
+        zoomCaches[0] = buildPeaksForRange(buffer, getVisibleSampleCount(ZoomMode::First2Sec));
+        zoomCaches[1] = buildPeaksForRange(buffer, getVisibleSampleCount(ZoomMode::First5Sec));
+        zoomCaches[2] = buildPeaksForRange(buffer, getVisibleSampleCount(ZoomMode::FullTrack));
+    }
+    else
+    {
+        for (auto& c : zoomCaches)
+        {
+            c.minPeaks.clear();
+            c.maxPeaks.clear();
+        }
+    }
+
     repaint();
 }
 
 void WaveformView::clearWaveform()
 {
-    sourceBuffer = nullptr;
     totalSamples = 0;
     trimSample = 0;
     hasFile = false;
-    minPeaks.clear();
-    maxPeaks.clear();
+    for (auto& c : zoomCaches)
+    {
+        c.minPeaks.clear();
+        c.maxPeaks.clear();
+    }
     repaint();
 }
 
@@ -45,7 +61,6 @@ void WaveformView::setZoomMode(ZoomMode mode)
     if (zoomMode == mode)
         return;
     zoomMode = mode;
-    rebuildPeaks();
     repaint();
 }
 
@@ -58,11 +73,11 @@ void WaveformView::setDragHover(bool hovering)
     }
 }
 
-int WaveformView::getVisibleSampleCount() const
+int WaveformView::getVisibleSampleCount(ZoomMode mode) const
 {
     if (totalSamples <= 0)
         return 0;
-    switch (zoomMode)
+    switch (mode)
     {
         case ZoomMode::First2Sec:
             return std::min(totalSamples, static_cast<int>(sampleRate * 2.0));
@@ -74,23 +89,18 @@ int WaveformView::getVisibleSampleCount() const
     }
 }
 
-void WaveformView::rebuildPeaks()
+WaveformView::PeakCache WaveformView::buildPeaksForRange(const juce::AudioBuffer<float>& buffer,
+                                                         int visible)
 {
-    minPeaks.clear();
-    maxPeaks.clear();
-
-    if (!hasFile || sourceBuffer == nullptr || totalSamples <= 0)
-        return;
+    PeakCache cache;
+    if (visible <= 0 || buffer.getNumSamples() <= 0 || buffer.getNumChannels() <= 0)
+        return cache;
 
     const int numBins = 480;
-    const int visible = getVisibleSampleCount();
-    if (visible <= 0)
-        return;
+    cache.minPeaks.assign(static_cast<size_t>(numBins), 0.0f);
+    cache.maxPeaks.assign(static_cast<size_t>(numBins), 0.0f);
 
-    minPeaks.assign(static_cast<size_t>(numBins), 0.0f);
-    maxPeaks.assign(static_cast<size_t>(numBins), 0.0f);
-
-    const int numCh = sourceBuffer->getNumChannels();
+    const int numCh = buffer.getNumChannels();
     const double samplesPerBin = static_cast<double>(visible) / static_cast<double>(numBins);
 
     for (int b = 0; b < numBins; ++b)
@@ -106,15 +116,17 @@ void WaveformView::rebuildPeaks()
         {
             float v = 0.0f;
             for (int ch = 0; ch < numCh; ++ch)
-                v += sourceBuffer->getSample(ch, s);
+                v += buffer.getSample(ch, s);
             v /= static_cast<float>(numCh);
             mn = std::min(mn, v);
             mx = std::max(mx, v);
         }
 
-        minPeaks[static_cast<size_t>(b)] = mn;
-        maxPeaks[static_cast<size_t>(b)] = mx;
+        cache.minPeaks[static_cast<size_t>(b)] = mn;
+        cache.maxPeaks[static_cast<size_t>(b)] = mx;
     }
+
+    return cache;
 }
 
 int WaveformView::xToSample(float x) const
@@ -124,13 +136,13 @@ int WaveformView::xToSample(float x) const
         return 0;
 
     const float norm = std::clamp((x - r.getX()) / r.getWidth(), 0.0f, 1.0f);
-    return static_cast<int>(std::round(norm * static_cast<float>(getVisibleSampleCount())));
+    return static_cast<int>(std::round(norm * static_cast<float>(getVisibleSampleCount(zoomMode))));
 }
 
 float WaveformView::sampleToX(int sample) const
 {
     const auto r = getLocalBounds().toFloat().reduced(6.0f);
-    const int visible = getVisibleSampleCount();
+    const int visible = getVisibleSampleCount(zoomMode);
     if (visible <= 0)
         return r.getX();
 
@@ -151,8 +163,9 @@ void WaveformView::paint(juce::Graphics& g)
     g.drawRoundedRectangle(bounds.reduced(0.5f), 10.0f, dragHover ? 2.0f : 1.0f);
 
     const auto inner = bounds.reduced(6.0f);
+    const auto& cache = zoomCaches[static_cast<size_t>(zoomMode)];
 
-    if (!hasFile || minPeaks.empty())
+    if (!hasFile || cache.minPeaks.empty())
     {
         g.setColour(dragHover ? juce::Colour(0xFF00D4AA) : juce::Colour(0xFF7E879D));
         g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
@@ -162,7 +175,7 @@ void WaveformView::paint(juce::Graphics& g)
 
         g.setColour(juce::Colour(0xFF535B70));
         g.setFont(juce::FontOptions(11.5f));
-        g.drawText("Trims leading silence in-place (no duplicate files)  •  Or play audio on track for Live Key",
+        g.drawText("Trims leading silence in-place (no duplicate files)  |  Or play audio on track for Live Key",
                    inner.withTrimmedTop(inner.getHeight() * 0.56f),
                    juce::Justification::centredTop);
         return;
@@ -183,15 +196,15 @@ void WaveformView::paint(juce::Graphics& g)
     }
 
     // Draw waveform bars
-    const int numBins = static_cast<int>(minPeaks.size());
+    const int numBins = static_cast<int>(cache.minPeaks.size());
     const float binW = inner.getWidth() / static_cast<float>(numBins);
     const float halfH = inner.getHeight() * 0.44f;
 
     for (int i = 0; i < numBins; ++i)
     {
         const float x = inner.getX() + static_cast<float>(i) * binW;
-        const float yTop = midY - maxPeaks[static_cast<size_t>(i)] * halfH;
-        const float yBot = midY - minPeaks[static_cast<size_t>(i)] * halfH;
+        const float yTop = midY - cache.maxPeaks[static_cast<size_t>(i)] * halfH;
+        const float yBot = midY - cache.minPeaks[static_cast<size_t>(i)] * halfH;
         const float h = std::max(1.5f, yBot - yTop);
 
         g.setColour(x < trimX ? juce::Colour(0xFF7B4858) : juce::Colour(0xFF7C5CFF));

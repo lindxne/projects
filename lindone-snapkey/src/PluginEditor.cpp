@@ -373,7 +373,7 @@ void LindoneSnapkeyEditor::paint(juce::Graphics& g)
         // Relative key + BPM
         juce::String sub = "Rel: " + displayedKey.relativeKey;
         if (displayedBpm >= 60.0f)
-            sub += "   •   " + juce::String(static_cast<int>(std::round(displayedBpm))) + " BPM";
+            sub += "  |  " + juce::String(static_cast<int>(std::round(displayedBpm))) + " BPM";
 
         g.setColour(kTextMuted);
         g.setFont(juce::FontOptions(12.5f));

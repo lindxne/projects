@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <array>
 #include <vector>
 #include <functional>
 
@@ -14,8 +15,8 @@ public:
     enum class ZoomMode
     {
         First2Sec = 0,
-        First5Sec,
-        FullTrack
+        First5Sec = 1,
+        FullTrack = 2
     };
 
     WaveformView();
@@ -40,15 +41,18 @@ public:
     void mouseDrag(const juce::MouseEvent& e) override;
 
 private:
-    void rebuildPeaks();
+    struct PeakCache
+    {
+        std::vector<float> minPeaks;
+        std::vector<float> maxPeaks;
+    };
+
+    static PeakCache buildPeaksForRange(const juce::AudioBuffer<float>& buffer, int visibleSamples);
     int xToSample(float x) const;
     float sampleToX(int sample) const;
-    int getVisibleSampleCount() const;
+    int getVisibleSampleCount(ZoomMode mode) const;
 
-    const juce::AudioBuffer<float>* sourceBuffer = nullptr;
-    std::vector<float> minPeaks;
-    std::vector<float> maxPeaks;
-
+    std::array<PeakCache, 3> zoomCaches;
     double sampleRate = 44100.0;
     int totalSamples = 0;
     int trimSample = 0;
