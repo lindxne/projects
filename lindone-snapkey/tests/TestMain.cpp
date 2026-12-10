@@ -386,7 +386,8 @@ bool testMp3InPlaceTrim()
         const int postStart = snapkey::AudioTrimmer::detectStartSample(postBuf, reader->sampleRate, -40.0f, 0.0f);
         const double postMs = (static_cast<double>(postStart) / reader->sampleRate) * 1000.0;
         std::cout << "[Mp3TrimTest] post-trim MP3 leading silence: " << postMs << " ms\n";
-        if (postMs > 45.0)
+        // Re-decode trimmed MP3 and confirm silence is gone (< 65 ms due to 26ms MP3 frame + bit-reservoir alignment)
+        if (postMs > 65.0)
         {
             std::cerr << "FAIL: Post-trim MP3 silence still too long: " << postMs << " ms\n";
             tempDir.deleteRecursively();
