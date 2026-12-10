@@ -15,6 +15,7 @@ struct MpegFrameInfo
     int sampleRate = 0;
     int samplesPerFrame = 0;
     int bitrateBps = 0;
+    int mainDataBegin = 0;
     bool isXingOrVbri = false;
 };
 
@@ -111,11 +112,26 @@ bool parseMpegFrameHeader(const uint8_t* data, size_t dataSize, size_t pos, Mpeg
         }
     }
 
+    int mainDataBegin = 0;
+    if (layerId == 1)
+    {
+        const bool hasCrc = (b1 & 0x01) == 0;
+        const size_t sideOff = pos + (hasCrc ? 6u : 4u);
+        if (sideOff + 2 <= pos + frameLen)
+        {
+            if (versionId == 3) // MPEG-1 Layer III: 9-bit main_data_begin
+                mainDataBegin = (static_cast<int>(data[sideOff]) << 1) | ((data[sideOff + 1] >> 7) & 0x01);
+            else // MPEG-2 / 2.5 Layer III: 8-bit main_data_begin
+                mainDataBegin = static_cast<int>(data[sideOff]);
+        }
+    }
+
     out.offset = pos;
     out.length = frameLen;
     out.sampleRate = sr;
     out.samplesPerFrame = samplesPerFrame;
     out.bitrateBps = kbps * 1000;
+    out.mainDataBegin = mainDataBegin;
     out.isXingOrVbri = isMeta;
     return true;
 }
@@ -347,10 +363,24 @@ TrimResult AudioTrimmer::trimMp3InPlace(const juce::File& targetFile,
         return res;
     }
 
-    const size_t cutFrameIdx = firstAudioFrameIdx + static_cast<size_t>(framesToDrop);
+    size_t cutFrameIdx = firstAudioFrameIdx + static_cast<size_t>(framesToDrop);
     if (cutFrameIdx >= frames.size())
     {
         res.message = "Trim point exceeds audio length.";
+        return res;
+    }
+
+    // Back up to a frame with main_data_begin == 0 so decoders never mute the onset due to missing bit reservoir
+    while (cutFrameIdx > firstAudioFrameIdx && frames[cutFrameIdx].mainDataBegin > 0)
+        --cutFrameIdx;
+
+    const int actualFramesDropped = static_cast<int>(cutFrameIdx - firstAudioFrameIdx);
+    if (actualFramesDropped <= 0)
+    {
+        res.success = true;
+        res.trimmedSamples = 0;
+        res.trimmedMs = 0.0;
+        res.message = "Already starts on beat (no self-contained silent frames to trim).";
         return res;
     }
 
@@ -371,7 +401,7 @@ TrimResult AudioTrimmer::trimMp3InPlace(const juce::File& targetFile,
     }
 
     res.success = true;
-    res.trimmedSamples = framesToDrop * spf;
+    res.trimmedSamples = actualFramesDropped * spf;
     res.trimmedMs = (static_cast<double>(res.trimmedSamples) / mp3Sr) * 1000.0;
     res.message = "Trimmed " + juce::String(res.trimmedMs, 1) + " ms in-place (lossless MP3)";
     return res;
