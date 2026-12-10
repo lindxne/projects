@@ -19,6 +19,7 @@ public:
         juce::AudioBuffer<float> decodedOriginal;
         double sampleRate = 44100.0;
         int bitsPerSample = 24;
+        bool wasTruncated = false;
 
         snapkey::KeyResult fileKey;
         float bpm = 0.0f;

@@ -116,7 +116,9 @@ void LindoneSnapkeyProcessor::loadAndAnalyzeFileAsync(const juce::File& file,
         const int numChannels = static_cast<int>(reader->numChannels);
         const int64_t totalLen = reader->lengthInSamples;
         // Cap safety at 20 minutes to avoid accidental huge memory spikes
-        const int maxSamples = static_cast<int>(std::min<int64_t>(totalLen, static_cast<int64_t>(reader->sampleRate * 1200.0)));
+        const int64_t capSamples = static_cast<int64_t>(reader->sampleRate * 1200.0);
+        next.wasTruncated = (totalLen > capSamples);
+        const int maxSamples = static_cast<int>(std::min<int64_t>(totalLen, capSamples));
 
         next.sampleRate = reader->sampleRate;
         next.bitsPerSample = static_cast<int>(reader->bitsPerSample);
@@ -134,7 +136,12 @@ void LindoneSnapkeyProcessor::loadAndAnalyzeFileAsync(const juce::File& file,
         next.bpm = snapkey::BpmDetector::estimateBpm(
             next.decodedOriginal, next.sampleRate, next.detectedStartSample);
 
-        if (doAutoTrim && next.detectedStartSample > 0)
+        const bool isMp3 = next.file.getFileExtension().equalsIgnoreCase(".mp3");
+        if (next.wasTruncated && !isMp3)
+        {
+            next.statusMessage = "File exceeds 20-minute limit for in-place PCM trimming (key detected only).";
+        }
+        else if (doAutoTrim && next.detectedStartSample > 0)
         {
             auto trimRes = snapkey::AudioTrimmer::trimFileInPlace(
                 next.file,
@@ -188,6 +195,13 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
 
     const int startSample = (customStartSample >= 0) ? customStartSample : beatState.currentTrimSample;
     beatState.currentTrimSample = startSample;
+
+    const bool isMp3 = beatState.file.getFileExtension().equalsIgnoreCase(".mp3");
+    if (beatState.wasTruncated && !isMp3)
+    {
+        beatState.statusMessage = "Cannot trim PCM file longer than 20 minutes in-place.";
+        return;
+    }
 
     auto res = snapkey::AudioTrimmer::trimFileInPlace(
         beatState.file,
