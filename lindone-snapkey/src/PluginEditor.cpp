@@ -7,6 +7,18 @@ void setButtonActive(juce::TextButton& btn, bool active)
     btn.getProperties().set("active", active);
     btn.repaint();
 }
+
+// Uppercases key display strings while keeping flat accidentals lowercase ("Bb Major" -> "Bb MAJOR")
+juce::String formatKeyUpper(const juce::String& text)
+{
+    auto out = text.toUpperCase();
+    for (int i = 1; i < text.length(); ++i)
+    {
+        if (text[i] == 'b' && text[i - 1] >= 'A' && text[i - 1] <= 'G')
+            out = out.replaceSection(i, 1, "b");
+    }
+    return out;
+}
 } // namespace
 
 //==============================================================================
@@ -411,7 +423,7 @@ void LindoneSnapkeyEditor::paint(juce::Graphics& g)
     {
         g.setColour(juce::Colours::white);
         g.setFont(fonts.makeBold(36.0f, 0.04f));
-        g.drawText(displayedKey.keyName.toUpperCase(),
+        g.drawText(formatKeyUpper(displayedKey.keyName),
                    juce::Rectangle<float>(keyCard.getX() + 16.0f, keyCard.getY() + 38.0f, 340.0f, 44.0f),
                    juce::Justification::centredLeft);
 
@@ -424,7 +436,7 @@ void LindoneSnapkeyEditor::paint(juce::Graphics& g)
         g.drawText(displayedKey.camelot, camRect, juce::Justification::centred);
 
         // Relative key frosted pill
-        const auto relText = "REL  " + displayedKey.relativeKey.toUpperCase();
+        const auto relText = "REL  " + formatKeyUpper(displayedKey.relativeKey);
         const auto relRect = juce::Rectangle<float>(camRect.getRight() + 8.0f, camRect.getY(), 124.0f, 22.0f);
         g.setColour(juce::Colours::white.withAlpha(0.16f));
         g.fillRoundedRectangle(relRect, relRect.getHeight() * 0.5f);
