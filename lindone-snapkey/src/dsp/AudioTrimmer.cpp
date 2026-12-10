@@ -236,9 +236,13 @@ bool AudioTrimmer::atomicWriteFile(const juce::File& targetFile,
         out.flush();
     }
 
-    if (!tmpFile.moveFileTo(targetFile))
+    const bool replaced = targetFile.existsAsFile()
+                              ? tmpFile.replaceFileIn(targetFile)
+                              : tmpFile.moveFileTo(targetFile);
+    if (!replaced)
     {
-        tmpFile.deleteFile();
+        if (targetFile.existsAsFile())
+            tmpFile.deleteFile();
         errorOut = "Cannot overwrite file (it may be open/locked by your DAW).";
         return false;
     }
@@ -451,9 +455,13 @@ TrimResult AudioTrimmer::trimPcmInPlace(const juce::File& targetFile,
         }
     }
 
-    if (!tmpFile.moveFileTo(targetFile))
+    const bool replaced = targetFile.existsAsFile()
+                              ? tmpFile.replaceFileIn(targetFile)
+                              : tmpFile.moveFileTo(targetFile);
+    if (!replaced)
     {
-        tmpFile.deleteFile();
+        if (targetFile.existsAsFile())
+            tmpFile.deleteFile();
         res.message = "Cannot overwrite file (it may be open/locked by your DAW).";
         return res;
     }
