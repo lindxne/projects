@@ -40,6 +40,13 @@ juce_add_plugin(LindoneSnapkey
     VST3_CATEGORIES Fx Analyzer Tools
 )
 
+juce_add_binary_data(LindoneSnapkeyAssets
+    NAMESPACE snapkey_assets
+    SOURCES
+        resources/Manrope-Medium.ttf
+        resources/Manrope-ExtraBold.ttf
+)
+
 target_sources(LindoneSnapkey
     PRIVATE
         src/dsp/KeyDetector.h
@@ -48,6 +55,7 @@ target_sources(LindoneSnapkey
         src/dsp/BpmDetector.cpp
         src/dsp/AudioTrimmer.h
         src/dsp/AudioTrimmer.cpp
+        src/ui/GlassLookAndFeel.h
         src/ui/WaveformView.h
         src/ui/WaveformView.cpp
         src/PluginProcessor.h
@@ -69,6 +77,7 @@ target_compile_definitions(LindoneSnapkey
 
 target_link_libraries(LindoneSnapkey
     PRIVATE
+        LindoneSnapkeyAssets
         juce::juce_audio_basics
         juce::juce_audio_devices
         juce::juce_audio_formats

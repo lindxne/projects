@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "PluginProcessor.h"
+#include "ui/GlassLookAndFeel.h"
 #include "ui/WaveformView.h"
 
 class LindoneSnapkeyEditor : public juce::AudioProcessorEditor,
@@ -27,6 +28,8 @@ private:
     class DragToDawHandle : public juce::Component
     {
     public:
+        explicit DragToDawHandle(const snapkey::SnapkeyFonts& f) : fonts(f) {}
+
         std::function<juce::File()> getFileToDrag;
         bool enabled = false;
 
@@ -37,6 +40,7 @@ private:
         void mouseDrag(const juce::MouseEvent& e) override;
 
     private:
+        const snapkey::SnapkeyFonts& fonts;
         bool hovered = false;
         bool dragStarted = false;
     };
@@ -48,28 +52,31 @@ private:
 
     LindoneSnapkeyProcessor& processor;
 
+    // Typography & frosted white glass LookAndFeel (declared before child components)
+    snapkey::SnapkeyFonts fonts;
+    snapkey::GlassLookAndFeel glassLookAndFeel { fonts };
+
     // Header controls
-    juce::TextButton liveModeButton { "Live" };
-    juce::TextButton resetLiveButton { "Reset" };
-    juce::TextButton openFileButton { "Open Beat..." };
+    juce::TextButton liveModeButton { "LIVE" };
+    juce::TextButton resetLiveButton { "RESET" };
+    juce::TextButton openFileButton { "OPEN BEAT" };
 
     // Key card controls
-    juce::TextButton copyKeyButton { "Copy Key" };
+    juce::TextButton copyKeyButton { "COPY KEY" };
     int copyFeedbackTicks = 0;
 
     // Waveform + zoom
-    snapkey::WaveformView waveformView;
-    juce::TextButton zoom2sBtn { "2s" };
-    juce::TextButton zoom5sBtn { "5s" };
-    juce::TextButton zoomFullBtn { "Full" };
+    snapkey::WaveformView waveformView { fonts };
+    juce::TextButton zoom2sBtn { "2S" };
+    juce::TextButton zoom5sBtn { "5S" };
+    juce::TextButton zoomFullBtn { "FULL" };
 
     // Trim controls
-    juce::Label threshLabel { {}, "Threshold" };
     juce::Slider thresholdSlider;
-    juce::ToggleButton autoTrimToggle { "Auto-Trim" };
-    juce::TextButton trimButton { "Trim In-Place" };
-    juce::TextButton restoreButton { "Restore" };
-    DragToDawHandle dragToDawHandle;
+    juce::TextButton autoTrimButton { "AUTO-TRIM" };
+    juce::TextButton trimButton { "TRIM IN-PLACE" };
+    juce::TextButton restoreButton { "RESTORE" };
+    DragToDawHandle dragToDawHandle { fonts };
 
     // Cached display values
     snapkey::KeyResult displayedKey;

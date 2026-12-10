@@ -2,35 +2,49 @@
 
 namespace
 {
-const juce::Colour kBgDark      { 0xFF0E1016 };
-const juce::Colour kCardBg      { 0xFF171B24 };
-const juce::Colour kCardBorder  { 0xFF262C3B };
-const juce::Colour kPurple      { 0xFF7C5CFF };
-const juce::Colour kTeal        { 0xFF00D4AA };
-const juce::Colour kTextPrimary { 0xFFF2F4F8 };
-const juce::Colour kTextMuted   { 0xFF8B94A8 };
-
-void styleButton(juce::TextButton& btn, juce::Colour bg, juce::Colour fg = kTextPrimary)
+void setButtonActive(juce::TextButton& btn, bool active)
 {
-    btn.setColour(juce::TextButton::buttonColourId, bg);
-    btn.setColour(juce::TextButton::buttonOnColourId, bg.brighter(0.18f));
-    btn.setColour(juce::TextButton::textColourOffId, fg);
-    btn.setColour(juce::TextButton::textColourOnId, fg);
+    btn.getProperties().set("active", active);
+    btn.repaint();
 }
 } // namespace
 
 //==============================================================================
 void LindoneSnapkeyEditor::DragToDawHandle::paint(juce::Graphics& g)
 {
-    const auto r = getLocalBounds().toFloat();
-    const auto baseCol = enabled ? (hovered ? kTeal.brighter(0.12f) : kTeal) : juce::Colour(0xFF252A36);
-    g.setColour(baseCol);
-    g.fillRoundedRectangle(r, 8.0f);
+    const auto r = getLocalBounds().toFloat().reduced(0.5f);
+    const float radius = r.getHeight() * 0.5f;
 
-    g.setColour(enabled ? juce::Colour(0xFF0B1117) : juce::Colour(0xFF60687C));
-    g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
-    g.drawText(enabled ? "Drag Beat to DAW  ->" : "Drop a beat first",
-               r, juce::Justification::centred);
+    if (enabled)
+    {
+        // Soft white glow behind active primary drag pill
+        g.setColour(juce::Colours::white.withAlpha(hovered ? 0.30f : 0.18f));
+        g.fillRoundedRectangle(r.expanded(1.5f), radius + 1.5f);
+
+        auto fill = hovered ? juce::Colours::white : juce::Colour(0xFFF3F5F9);
+        g.setColour(fill);
+        g.fillRoundedRectangle(r, radius);
+
+        g.setColour(juce::Colour(0xFF14161B));
+        g.setFont(fonts.makeBold(11.5f, 0.12f));
+        g.drawText("DRAG BEAT TO DAW  ->", r, juce::Justification::centred);
+    }
+    else
+    {
+        juce::ColourGradient grad(
+            juce::Colours::white.withAlpha(0.11f), r.getX(), r.getY(),
+            juce::Colours::white.withAlpha(0.05f), r.getX(), r.getBottom(),
+            false);
+        g.setGradientFill(grad);
+        g.fillRoundedRectangle(r, radius);
+
+        g.setColour(juce::Colours::white.withAlpha(0.18f));
+        g.drawRoundedRectangle(r, radius, 1.0f);
+
+        g.setColour(juce::Colours::white.withAlpha(0.42f));
+        g.setFont(fonts.makeMedium(11.0f, 0.10f));
+        g.drawText("DROP A BEAT FIRST", r, juce::Justification::centred);
+    }
 }
 
 void LindoneSnapkeyEditor::DragToDawHandle::mouseDrag(const juce::MouseEvent& e)
@@ -54,14 +68,17 @@ void LindoneSnapkeyEditor::DragToDawHandle::mouseDrag(const juce::MouseEvent& e)
 LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
     : AudioProcessorEditor(&p), processor(p)
 {
-    setSize(580, 470);
+    setLookAndFeel(&glassLookAndFeel);
+    setSize(620, 504);
 
     // Header buttons
-    styleButton(openFileButton, juce::Colour(0xFF232838));
+    openFileButton.getProperties().set("fontSize", 10.5f);
+    openFileButton.getProperties().set("kerning", 0.12f);
     openFileButton.onClick = [this] { openFileChooser(); };
     addAndMakeVisible(openFileButton);
 
-    styleButton(liveModeButton, juce::Colour(0xFF232838));
+    liveModeButton.getProperties().set("fontSize", 10.5f);
+    liveModeButton.getProperties().set("kerning", 0.14f);
     liveModeButton.onClick = [this]
     {
         processor.setShowingFileKey(false);
@@ -69,7 +86,8 @@ LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
     };
     addAndMakeVisible(liveModeButton);
 
-    styleButton(resetLiveButton, juce::Colour(0xFF232838));
+    resetLiveButton.getProperties().set("fontSize", 10.5f);
+    resetLiveButton.getProperties().set("kerning", 0.12f);
     resetLiveButton.onClick = [this]
     {
         processor.getKeyDetector().resetLive();
@@ -78,14 +96,16 @@ LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
     };
     addAndMakeVisible(resetLiveButton);
 
-    // Copy key
-    styleButton(copyKeyButton, kPurple);
+    // Copy Key button
+    copyKeyButton.getProperties().set("fontSize", 10.5f);
+    copyKeyButton.getProperties().set("kerning", 0.13f);
     copyKeyButton.onClick = [this]
     {
         if (displayedKey.valid)
         {
             juce::SystemClipboard::copyTextToClipboard(displayedKey.keyName);
-            copyKeyButton.setButtonText("Copied!");
+            copyKeyButton.setButtonText("COPIED");
+            setButtonActive(copyKeyButton, true);
             copyFeedbackTicks = 12;
         }
     };
@@ -101,35 +121,30 @@ LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
 
     auto setupZoomBtn = [this](juce::TextButton& btn, snapkey::WaveformView::ZoomMode mode)
     {
-        styleButton(btn, juce::Colour(0xFF202532));
+        btn.getProperties().set("fontSize", 10.0f);
+        btn.getProperties().set("kerning", 0.12f);
         btn.onClick = [this, mode]
         {
             waveformView.setZoomMode(mode);
-            styleButton(zoom2sBtn,   mode == snapkey::WaveformView::ZoomMode::First2Sec ? kPurple : juce::Colour(0xFF202532));
-            styleButton(zoom5sBtn,   mode == snapkey::WaveformView::ZoomMode::First5Sec ? kPurple : juce::Colour(0xFF202532));
-            styleButton(zoomFullBtn, mode == snapkey::WaveformView::ZoomMode::FullTrack ? kPurple : juce::Colour(0xFF202532));
+            setButtonActive(zoom2sBtn,   mode == snapkey::WaveformView::ZoomMode::First2Sec);
+            setButtonActive(zoom5sBtn,   mode == snapkey::WaveformView::ZoomMode::First5Sec);
+            setButtonActive(zoomFullBtn, mode == snapkey::WaveformView::ZoomMode::FullTrack);
         };
         addAndMakeVisible(btn);
     };
     setupZoomBtn(zoom2sBtn, snapkey::WaveformView::ZoomMode::First2Sec);
     setupZoomBtn(zoom5sBtn, snapkey::WaveformView::ZoomMode::First5Sec);
     setupZoomBtn(zoomFullBtn, snapkey::WaveformView::ZoomMode::FullTrack);
-    styleButton(zoom2sBtn, kPurple);
+    setButtonActive(zoom2sBtn, true);
 
     // Threshold slider
-    threshLabel.setColour(juce::Label::textColourId, kTextMuted);
-    threshLabel.setFont(juce::FontOptions(11.5f));
-    addAndMakeVisible(threshLabel);
-
     thresholdSlider.setSliderStyle(juce::Slider::LinearHorizontal);
-    thresholdSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 56, 22);
+    thresholdSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 54, 24);
     thresholdSlider.setRange(-60.0, -12.0, 1.0);
     thresholdSlider.setValue(processor.getThresholdDb(), juce::dontSendNotification);
     thresholdSlider.setTextValueSuffix(" dB");
-    thresholdSlider.setColour(juce::Slider::thumbColourId, kTeal);
-    thresholdSlider.setColour(juce::Slider::trackColourId, kPurple);
-    thresholdSlider.setColour(juce::Slider::backgroundColourId, juce::Colour(0xFF232838));
-    thresholdSlider.setColour(juce::Slider::textBoxTextColourId, kTextPrimary);
+    thresholdSlider.setColour(juce::Slider::textBoxTextColourId, juce::Colour(0xFFF6F8FB));
+    thresholdSlider.setColour(juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
     thresholdSlider.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
     thresholdSlider.onValueChange = [this]
     {
@@ -141,18 +156,20 @@ LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
     };
     addAndMakeVisible(thresholdSlider);
 
-    // Auto-trim toggle
-    autoTrimToggle.setToggleState(processor.getAutoTrim(), juce::dontSendNotification);
-    autoTrimToggle.setColour(juce::ToggleButton::textColourId, kTextPrimary);
-    autoTrimToggle.setColour(juce::ToggleButton::tickColourId, kTeal);
-    autoTrimToggle.onClick = [this]
+    // Auto-trim pill toggle
+    autoTrimButton.setClickingTogglesState(true);
+    autoTrimButton.setToggleState(processor.getAutoTrim(), juce::dontSendNotification);
+    autoTrimButton.getProperties().set("fontSize", 10.0f);
+    autoTrimButton.getProperties().set("kerning", 0.12f);
+    autoTrimButton.onClick = [this]
     {
-        processor.setAutoTrim(autoTrimToggle.getToggleState());
+        processor.setAutoTrim(autoTrimButton.getToggleState());
     };
-    addAndMakeVisible(autoTrimToggle);
+    addAndMakeVisible(autoTrimButton);
 
     // Trim & Restore buttons
-    styleButton(trimButton, kPurple);
+    trimButton.getProperties().set("fontSize", 10.5f);
+    trimButton.getProperties().set("kerning", 0.12f);
     trimButton.onClick = [this]
     {
         processor.trimCurrentFileInPlace(waveformView.getTrimSample());
@@ -160,7 +177,8 @@ LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
     };
     addAndMakeVisible(trimButton);
 
-    styleButton(restoreButton, juce::Colour(0xFF282E3E));
+    restoreButton.getProperties().set("fontSize", 10.5f);
+    restoreButton.getProperties().set("kerning", 0.12f);
     restoreButton.onClick = [this]
     {
         processor.restoreOriginalFile();
@@ -183,6 +201,7 @@ LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
 LindoneSnapkeyEditor::~LindoneSnapkeyEditor()
 {
     stopTimer();
+    setLookAndFeel(nullptr);
 }
 
 bool LindoneSnapkeyEditor::isSupportedAudioFile(const juce::String& path)
@@ -257,7 +276,10 @@ void LindoneSnapkeyEditor::timerCallback()
     if (copyFeedbackTicks > 0)
     {
         if (--copyFeedbackTicks == 0)
-            copyKeyButton.setButtonText("Copy Key");
+        {
+            copyKeyButton.setButtonText("COPY KEY");
+            setButtonActive(copyKeyButton, false);
+        }
     }
 
     if (processor.getKeyDetector().processLivePending())
@@ -281,7 +303,7 @@ void LindoneSnapkeyEditor::refreshFromProcessor()
             statusText = st.statusMessage;
             waveformView.setWaveformData(st.decodedOriginal, st.sampleRate, st.currentTrimSample);
             trimButton.setEnabled(true);
-            trimButton.setButtonText(st.isTrimmed ? "Re-Trim" : "Trim In-Place");
+            trimButton.setButtonText(st.isTrimmed ? "RE-TRIM" : "TRIM IN-PLACE");
             restoreButton.setEnabled(st.isTrimmed);
             dragToDawHandle.enabled = true;
             dragToDawHandle.repaint();
@@ -297,6 +319,7 @@ void LindoneSnapkeyEditor::refreshFromProcessor()
             currentFileName = {};
             waveformView.clearWaveform();
             trimButton.setEnabled(false);
+            trimButton.setButtonText("TRIM IN-PLACE");
             restoreButton.setEnabled(false);
             dragToDawHandle.enabled = false;
             dragToDawHandle.repaint();
@@ -310,97 +333,166 @@ void LindoneSnapkeyEditor::refreshFromProcessor()
     }
 
     copyKeyButton.setEnabled(displayedKey.valid);
-    styleButton(liveModeButton, !showingFile ? kTeal : juce::Colour(0xFF232838),
-                !showingFile ? juce::Colour(0xFF0B1117) : kTextPrimary);
+    setButtonActive(liveModeButton, !showingFile);
 
     repaint();
 }
 
 void LindoneSnapkeyEditor::paint(juce::Graphics& g)
 {
-    g.fillAll(kBgDark);
+    const auto bounds = getLocalBounds().toFloat();
 
-    // Header bar
-    const auto headerArea = juce::Rectangle<int>(16, 12, getWidth() - 32, 34);
-    g.setColour(kTextPrimary);
-    g.setFont(juce::FontOptions(18.0f, juce::Font::bold));
-    g.drawText("LINDONE", headerArea.withWidth(92), juce::Justification::centredLeft);
+    // Smooth dark charcoal base so bright frosted white glass pops cleanly
+    {
+        juce::ColourGradient bg(
+            juce::Colour(0xFF23262C), 0.0f, 0.0f,
+            juce::Colour(0xFF15171B), 0.0f, bounds.getBottom(),
+            false);
+        g.setGradientFill(bg);
+        g.fillAll();
+    }
 
-    g.setColour(kTeal);
-    g.drawText("SNAPKEY", headerArea.withTrimmedLeft(88).withWidth(100), juce::Justification::centredLeft);
+    // Soft luminous white studio light blooms behind the glass panels (makes the glass read bright white, not murky grey)
+    {
+        juce::ColourGradient topBloom(
+            juce::Colours::white.withAlpha(0.32f), bounds.getWidth() * 0.24f, 90.0f,
+            juce::Colours::white.withAlpha(0.0f),  bounds.getWidth() * 0.24f, 380.0f,
+            true);
+        g.setGradientFill(topBloom);
+        g.fillRect(bounds);
 
-    // Key readout card
-    const auto keyCard = juce::Rectangle<float>(16.0f, 56.0f, static_cast<float>(getWidth() - 32), 116.0f);
-    g.setColour(kCardBg);
-    g.fillRoundedRectangle(keyCard, 12.0f);
-    g.setColour(kCardBorder);
-    g.drawRoundedRectangle(keyCard.reduced(0.5f), 12.0f, 1.0f);
+        juce::ColourGradient bottomBloom(
+            juce::Colours::white.withAlpha(0.24f), bounds.getWidth() * 0.78f, bounds.getHeight() * 0.76f,
+            juce::Colours::white.withAlpha(0.0f),  bounds.getWidth() * 0.78f, bounds.getHeight() * 0.18f,
+            true);
+        g.setGradientFill(bottomBloom);
+        g.fillRect(bounds);
+    }
+
+    // Header brand: wide-tracked Lindonator-style wordmark
+    {
+        const auto titleArea = juce::Rectangle<float>(20.0f, 16.0f, 330.0f, 30.0f);
+        g.setColour(juce::Colour(0xFFFAFBFD));
+        g.setFont(fonts.makeBold(16.5f, 0.26f));
+        g.drawText("LINDONE SNAPKEY", titleArea, juce::Justification::centredLeft);
+    }
+
+    // 1. Hero Key Readout Glass Card
+    const auto keyCard = juce::Rectangle<float>(18.0f, 58.0f, bounds.getWidth() - 36.0f, 120.0f);
+    snapkey::GlassLookAndFeel::drawGlassPanel(g, keyCard, 16.0f, 0.30f, 0.16f, 0.46f);
 
     // Mode pill inside Key card
-    const auto pillRect = juce::Rectangle<float>(keyCard.getX() + 14.0f, keyCard.getY() + 12.0f, 54.0f, 20.0f);
-    g.setColour(showingFile ? kPurple : kTeal);
-    g.fillRoundedRectangle(pillRect, 10.0f);
-    g.setColour(showingFile ? kTextPrimary : juce::Colour(0xFF0B1117));
-    g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
+    const auto pillRect = juce::Rectangle<float>(keyCard.getX() + 16.0f, keyCard.getY() + 14.0f, 52.0f, 20.0f);
+    g.setColour(juce::Colour(0xFFF4F6FA));
+    g.fillRoundedRectangle(pillRect, pillRect.getHeight() * 0.5f);
+    g.setColour(juce::Colour(0xFF14161B));
+    g.setFont(fonts.makeBold(9.5f, 0.16f));
     g.drawText(showingFile ? "FILE" : "LIVE", pillRect, juce::Justification::centred);
 
     if (currentFileName.isNotEmpty() && showingFile)
     {
-        g.setColour(kTextMuted);
-        g.setFont(juce::FontOptions(11.5f));
+        g.setColour(juce::Colours::white.withAlpha(0.76f));
+        g.setFont(fonts.makeMedium(11.5f, 0.04f));
         g.drawText(currentFileName,
-                   juce::Rectangle<float>(pillRect.getRight() + 10.0f, pillRect.getY(), 320.0f, 20.0f),
+                   juce::Rectangle<float>(pillRect.getRight() + 10.0f, pillRect.getY(), 350.0f, 20.0f),
                    juce::Justification::centredLeft, true);
     }
+    else if (!showingFile)
+    {
+        g.setColour(juce::Colours::white.withAlpha(0.62f));
+        g.setFont(fonts.makeMedium(10.5f, 0.14f));
+        g.drawText("REAL-TIME TRACK INPUT",
+                   juce::Rectangle<float>(pillRect.getRight() + 10.0f, pillRect.getY(), 260.0f, 20.0f),
+                   juce::Justification::centredLeft);
+    }
 
-    // Main Key Text
+    // Main Key display
     if (displayedKey.valid)
     {
-        g.setColour(kTextPrimary);
-        g.setFont(juce::FontOptions(34.0f, juce::Font::bold));
-        g.drawText(displayedKey.keyName,
-                   juce::Rectangle<float>(keyCard.getX() + 14.0f, keyCard.getY() + 36.0f, 250.0f, 42.0f),
+        g.setColour(juce::Colours::white);
+        g.setFont(fonts.makeBold(36.0f, 0.04f));
+        g.drawText(displayedKey.keyName.toUpperCase(),
+                   juce::Rectangle<float>(keyCard.getX() + 16.0f, keyCard.getY() + 38.0f, 340.0f, 44.0f),
                    juce::Justification::centredLeft);
 
-        // Camelot badge
-        const auto camRect = juce::Rectangle<float>(keyCard.getX() + 14.0f, keyCard.getY() + 82.0f, 44.0f, 22.0f);
-        g.setColour(juce::Colour(0xFF252B3B));
-        g.fillRoundedRectangle(camRect, 6.0f);
-        g.setColour(kTeal);
-        g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+        // Camelot solid white pill
+        const auto camRect = juce::Rectangle<float>(keyCard.getX() + 16.0f, keyCard.getY() + 86.0f, 46.0f, 22.0f);
+        g.setColour(juce::Colour(0xFFF4F6FA));
+        g.fillRoundedRectangle(camRect, camRect.getHeight() * 0.5f);
+        g.setColour(juce::Colour(0xFF14161B));
+        g.setFont(fonts.makeBold(11.0f, 0.08f));
         g.drawText(displayedKey.camelot, camRect, juce::Justification::centred);
 
-        // Relative key + BPM
-        juce::String sub = "Rel: " + displayedKey.relativeKey;
+        // Relative key frosted pill
+        const auto relText = "REL  " + displayedKey.relativeKey.toUpperCase();
+        const auto relRect = juce::Rectangle<float>(camRect.getRight() + 8.0f, camRect.getY(), 124.0f, 22.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.16f));
+        g.fillRoundedRectangle(relRect, relRect.getHeight() * 0.5f);
+        g.setColour(juce::Colours::white.withAlpha(0.32f));
+        g.drawRoundedRectangle(relRect, relRect.getHeight() * 0.5f, 1.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.92f));
+        g.setFont(fonts.makeMedium(10.5f, 0.08f));
+        g.drawText(relText, relRect, juce::Justification::centred);
+
+        // BPM frosted pill
         if (displayedBpm >= 60.0f)
-            sub += "  |  " + juce::String(static_cast<int>(std::round(displayedBpm))) + " BPM";
+        {
+            const auto bpmText = juce::String(static_cast<int>(std::round(displayedBpm))) + " BPM";
+            const auto bpmRect = juce::Rectangle<float>(relRect.getRight() + 8.0f, camRect.getY(), 76.0f, 22.0f);
+            g.setColour(juce::Colours::white.withAlpha(0.16f));
+            g.fillRoundedRectangle(bpmRect, bpmRect.getHeight() * 0.5f);
+            g.setColour(juce::Colours::white.withAlpha(0.32f));
+            g.drawRoundedRectangle(bpmRect, bpmRect.getHeight() * 0.5f, 1.0f);
+            g.setColour(juce::Colours::white.withAlpha(0.92f));
+            g.setFont(fonts.makeMedium(10.5f, 0.08f));
+            g.drawText(bpmText, bpmRect, juce::Justification::centred);
+        }
 
-        g.setColour(kTextMuted);
-        g.setFont(juce::FontOptions(12.5f));
-        g.drawText(sub,
-                   juce::Rectangle<float>(camRect.getRight() + 10.0f, camRect.getY(), 310.0f, 22.0f),
-                   juce::Justification::centredLeft);
+        // Confidence micro-label + white glass bar
+        const auto confLabelRect = juce::Rectangle<float>(keyCard.getRight() - 126.0f, keyCard.getY() + 74.0f, 110.0f, 14.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.60f));
+        g.setFont(fonts.makeMedium(9.0f, 0.14f));
+        g.drawText("CONFIDENCE", confLabelRect, juce::Justification::centredRight);
 
-        // Confidence bar (right side under Copy button)
-        const auto confBar = juce::Rectangle<float>(keyCard.getRight() - 126.0f, keyCard.getY() + 88.0f, 110.0f, 8.0f);
-        g.setColour(juce::Colour(0xFF252B3B));
-        g.fillRoundedRectangle(confBar, 4.0f);
-        g.setColour(kTeal);
-        g.fillRoundedRectangle(confBar.withWidth(confBar.getWidth() * displayedKey.confidence), 4.0f);
+        const auto confBar = juce::Rectangle<float>(keyCard.getRight() - 126.0f, keyCard.getY() + 92.0f, 110.0f, 6.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.20f));
+        g.fillRoundedRectangle(confBar, 3.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.92f));
+        g.fillRoundedRectangle(confBar.withWidth(confBar.getWidth() * displayedKey.confidence), 3.0f);
     }
     else
     {
-        g.setColour(kTextMuted);
-        g.setFont(juce::FontOptions(24.0f, juce::Font::bold));
-        g.drawText(processor.isBusy() ? "Analyzing..." : "Waiting for audio...",
-                   juce::Rectangle<float>(keyCard.getX() + 14.0f, keyCard.getY() + 44.0f, 360.0f, 40.0f),
+        g.setColour(juce::Colours::white.withAlpha(0.72f));
+        g.setFont(fonts.makeBold(22.0f, 0.10f));
+        g.drawText(processor.isBusy() ? "ANALYZING..." : "WAITING FOR AUDIO...",
+                   juce::Rectangle<float>(keyCard.getX() + 16.0f, keyCard.getY() + 48.0f, 380.0f, 36.0f),
                    juce::Justification::centredLeft);
     }
 
-    // Status bar at very bottom
-    const auto statusRect = juce::Rectangle<int>(18, getHeight() - 28, getWidth() - 36, 20);
-    g.setColour(kTextMuted);
-    g.setFont(juce::FontOptions(11.5f));
+    // 2. Waveform Glass Card
+    const auto waveCard = juce::Rectangle<float>(18.0f, 190.0f, bounds.getWidth() - 36.0f, 174.0f);
+    snapkey::GlassLookAndFeel::drawGlassPanel(g, waveCard, 16.0f, 0.26f, 0.14f, 0.42f);
+
+    g.setColour(juce::Colours::white.withAlpha(0.80f));
+    g.setFont(fonts.makeMedium(10.0f, 0.18f));
+    g.drawText("WAVEFORM TRIMMER",
+               juce::Rectangle<float>(waveCard.getX() + 14.0f, waveCard.getY() + 10.0f, 200.0f, 20.0f),
+               juce::Justification::centredLeft);
+
+    // 3. Controls Glass Card
+    const auto ctrlCard = juce::Rectangle<float>(18.0f, 376.0f, bounds.getWidth() - 36.0f, 94.0f);
+    snapkey::GlassLookAndFeel::drawGlassPanel(g, ctrlCard, 16.0f, 0.28f, 0.15f, 0.44f);
+
+    g.setColour(juce::Colours::white.withAlpha(0.82f));
+    g.setFont(fonts.makeMedium(10.0f, 0.16f));
+    g.drawText("THRESHOLD",
+               juce::Rectangle<float>(ctrlCard.getX() + 14.0f, ctrlCard.getY() + 12.0f, 88.0f, 24.0f),
+               juce::Justification::centredLeft);
+
+    // Bottom status line
+    const auto statusRect = juce::Rectangle<float>(22.0f, bounds.getBottom() - 26.0f, bounds.getWidth() - 44.0f, 18.0f);
+    g.setColour(juce::Colours::white.withAlpha(0.62f));
+    g.setFont(fonts.makeMedium(11.0f, 0.03f));
     g.drawText(statusText, statusRect, juce::Justification::centredLeft, true);
 }
 
@@ -408,32 +500,31 @@ void LindoneSnapkeyEditor::resized()
 {
     const int w = getWidth();
 
-    // Header right buttons
-    openFileButton.setBounds(w - 16 - 92, 16, 92, 26);
-    resetLiveButton.setBounds(openFileButton.getX() - 62, 16, 56, 26);
-    liveModeButton.setBounds(resetLiveButton.getX() - 56, 16, 50, 26);
+    // Header right glass pills
+    openFileButton.setBounds(w - 18 - 96, 17, 96, 28);
+    resetLiveButton.setBounds(openFileButton.getX() - 70, 17, 62, 28);
+    liveModeButton.setBounds(resetLiveButton.getX() - 62, 17, 54, 28);
 
-    // Copy Key inside Key card
-    copyKeyButton.setBounds(w - 16 - 124, 96, 108, 32);
+    // Copy Key pill inside Key card
+    copyKeyButton.setBounds(w - 18 - 126, 78, 110, 32);
 
-    // Zoom buttons above waveform
-    const int zoomY = 182;
-    zoomFullBtn.setBounds(w - 16 - 44, zoomY, 44, 22);
-    zoom5sBtn.setBounds(zoomFullBtn.getX() - 40, zoomY, 36, 22);
-    zoom2sBtn.setBounds(zoom5sBtn.getX() - 40, zoomY, 36, 22);
+    // Zoom pills inside top-right of Waveform card
+    const int zoomY = 199;
+    zoomFullBtn.setBounds(w - 18 - 14 - 48, zoomY, 48, 22);
+    zoom5sBtn.setBounds(zoomFullBtn.getX() - 42, zoomY, 36, 22);
+    zoom2sBtn.setBounds(zoom5sBtn.getX() - 42, zoomY, 36, 22);
 
-    // Waveform view
-    waveformView.setBounds(16, 208, w - 32, 134);
+    // Waveform recessed well inside Waveform card
+    waveformView.setBounds(30, 228, w - 60, 124);
 
-    // Controls row 1: Threshold slider + Auto-Trim toggle
-    const int row1Y = 352;
-    threshLabel.setBounds(16, row1Y, 64, 26);
-    thresholdSlider.setBounds(82, row1Y, w - 82 - 126, 26);
-    autoTrimToggle.setBounds(w - 16 - 102, row1Y, 102, 26);
+    // Controls card Row 1: Threshold slider + Auto-Trim pill
+    const int row1Y = 388;
+    thresholdSlider.setBounds(118, row1Y, w - 118 - 134, 24);
+    autoTrimButton.setBounds(w - 32 - 96, row1Y, 96, 24);
 
-    // Controls row 2: Trim + Restore + Drag to DAW
-    const int row2Y = 390;
-    trimButton.setBounds(16, row2Y, 128, 36);
-    restoreButton.setBounds(152, row2Y, 96, 36);
-    dragToDawHandle.setBounds(258, row2Y, w - 16 - 258, 36);
+    // Controls card Row 2: Trim + Restore + Drag to DAW
+    const int row2Y = 422;
+    trimButton.setBounds(32, row2Y, 134, 34);
+    restoreButton.setBounds(174, row2Y, 96, 34);
+    dragToDawHandle.setBounds(278, row2Y, w - 32 - 278, 34);
 }

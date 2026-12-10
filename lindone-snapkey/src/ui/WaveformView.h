@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "GlassLookAndFeel.h"
 #include <array>
 #include <vector>
 #include <functional>
@@ -19,7 +20,7 @@ public:
         FullTrack = 2
     };
 
-    WaveformView();
+    explicit WaveformView(const SnapkeyFonts& fonts);
 
     void setWaveformData(const juce::AudioBuffer<float>& buffer,
                          double sampleRate,
@@ -52,6 +53,7 @@ private:
     float sampleToX(int sample) const;
     int getVisibleSampleCount(ZoomMode mode) const;
 
+    const SnapkeyFonts& fonts;
     std::array<PeakCache, 3> zoomCaches;
     double sampleRate = 44100.0;
     int totalSamples = 0;

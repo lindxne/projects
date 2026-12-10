@@ -5,7 +5,7 @@
 namespace snapkey
 {
 
-WaveformView::WaveformView()
+WaveformView::WaveformView(const SnapkeyFonts& f) : fonts(f)
 {
     setMouseCursor(juce::MouseCursor::IBeamCursor);
 }
@@ -131,7 +131,7 @@ WaveformView::PeakCache WaveformView::buildPeaksForRange(const juce::AudioBuffer
 
 int WaveformView::xToSample(float x) const
 {
-    const auto r = getLocalBounds().toFloat().reduced(6.0f);
+    const auto r = getLocalBounds().toFloat().reduced(8.0f);
     if (r.getWidth() <= 1.0f || totalSamples <= 0)
         return 0;
 
@@ -141,7 +141,7 @@ int WaveformView::xToSample(float x) const
 
 float WaveformView::sampleToX(int sample) const
 {
-    const auto r = getLocalBounds().toFloat().reduced(6.0f);
+    const auto r = getLocalBounds().toFloat().reduced(8.0f);
     const int visible = getVisibleSampleCount(zoomMode);
     if (visible <= 0)
         return r.getX();
@@ -154,48 +154,58 @@ void WaveformView::paint(juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
 
-    // Background card
-    g.setColour(juce::Colour(0xFF12151E));
-    g.fillRoundedRectangle(bounds, 10.0f);
+    // Recessed bright frosted glass well
+    {
+        juce::ColourGradient wellGrad(
+            juce::Colours::white.withAlpha(dragHover ? 0.22f : 0.11f), bounds.getX(), bounds.getY(),
+            juce::Colours::white.withAlpha(dragHover ? 0.12f : 0.05f), bounds.getX(), bounds.getBottom(),
+            false);
+        g.setGradientFill(wellGrad);
+        g.fillRoundedRectangle(bounds, 12.0f);
 
-    // Border (highlighted on file drag-over)
-    g.setColour(dragHover ? juce::Colour(0xFF00D4AA) : juce::Colour(0xFF282E3E));
-    g.drawRoundedRectangle(bounds.reduced(0.5f), 10.0f, dragHover ? 2.0f : 1.0f);
+        g.setColour(juce::Colours::white.withAlpha(dragHover ? 0.72f : 0.24f));
+        g.drawRoundedRectangle(bounds.reduced(0.5f), 12.0f, dragHover ? 1.8f : 1.0f);
+    }
 
-    const auto inner = bounds.reduced(6.0f);
+    const auto inner = bounds.reduced(8.0f);
     const auto& cache = zoomCaches[static_cast<size_t>(zoomMode)];
 
     if (!hasFile || cache.minPeaks.empty())
     {
-        g.setColour(dragHover ? juce::Colour(0xFF00D4AA) : juce::Colour(0xFF7E879D));
-        g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
-        g.drawText(dragHover ? "Drop beat here to detect Key & trim silence"
-                             : "Drop MP3 / WAV / FLAC beat here",
-                   inner, juce::Justification::centred);
+        g.setColour(juce::Colours::white.withAlpha(dragHover ? 0.98f : 0.86f));
+        g.setFont(fonts.makeBold(13.5f, 0.14f));
+        g.drawText(dragHover ? "DROP BEAT TO DETECT KEY & TRIM SILENCE"
+                             : "DROP MP3 / WAV / FLAC BEAT HERE",
+                   inner.withTrimmedBottom(inner.getHeight() * 0.20f),
+                   juce::Justification::centred);
 
-        g.setColour(juce::Colour(0xFF535B70));
-        g.setFont(juce::FontOptions(11.5f));
+        g.setColour(juce::Colours::white.withAlpha(0.52f));
+        g.setFont(fonts.makeMedium(11.0f, 0.04f));
         g.drawText("Trims leading silence in-place (no duplicate files)  |  Or play audio on track for Live Key",
                    inner.withTrimmedTop(inner.getHeight() * 0.56f),
                    juce::Justification::centredTop);
         return;
     }
 
-    // Center zero line
+    // Subtle frosted center axis
     const float midY = inner.getCentreY();
-    g.setColour(juce::Colour(0xFF232838));
+    g.setColour(juce::Colours::white.withAlpha(0.16f));
     g.drawHorizontalLine(static_cast<int>(midY), inner.getX(), inner.getRight());
 
     const float trimX = sampleToX(trimSample);
 
-    // Shaded trimmed silence region
+    // Frosted white-ice veil over trimmed leading silence
     if (trimX > inner.getX())
     {
-        g.setColour(juce::Colour(0x38FF5A6E));
-        g.fillRoundedRectangle(inner.getX(), inner.getY(), trimX - inner.getX(), inner.getHeight(), 4.0f);
+        juce::ColourGradient trimGrad(
+            juce::Colours::white.withAlpha(0.20f), inner.getX(), inner.getY(),
+            juce::Colours::white.withAlpha(0.08f), inner.getX(), inner.getBottom(),
+            false);
+        g.setGradientFill(trimGrad);
+        g.fillRoundedRectangle(inner.getX(), inner.getY(), trimX - inner.getX(), inner.getHeight(), 6.0f);
     }
 
-    // Draw waveform bars
+    // Waveform bars: muted frost before trim marker, crisp bright white after
     const int numBins = static_cast<int>(cache.minPeaks.size());
     const float binW = inner.getWidth() / static_cast<float>(numBins);
     const float halfH = inner.getHeight() * 0.44f;
@@ -207,30 +217,35 @@ void WaveformView::paint(juce::Graphics& g)
         const float yBot = midY - cache.minPeaks[static_cast<size_t>(i)] * halfH;
         const float h = std::max(1.5f, yBot - yTop);
 
-        g.setColour(x < trimX ? juce::Colour(0xFF7B4858) : juce::Colour(0xFF7C5CFF));
-        g.fillRect(x, yTop, std::max(1.0f, binW - 0.3f), h);
+        g.setColour(x < trimX ? juce::Colours::white.withAlpha(0.26f)
+                              : juce::Colours::white.withAlpha(0.90f));
+        g.fillRect(x, yTop, std::max(1.0f, binW - 0.35f), h);
     }
 
-    // Trim marker vertical line + handle
-    g.setColour(juce::Colour(0xFF00D4AA));
-    g.drawLine(trimX, inner.getY(), trimX, inner.getBottom(), 2.0f);
+    // Luminous pure-white trim marker line with subtle halo
+    g.setColour(juce::Colours::white.withAlpha(0.28f));
+    g.drawLine(trimX, inner.getY(), trimX, inner.getBottom(), 5.0f);
+    g.setColour(juce::Colours::white);
+    g.drawLine(trimX, inner.getY(), trimX, inner.getBottom(), 1.8f);
 
+    // Top marker triangle
     juce::Path handle;
-    handle.addTriangle(trimX - 6.0f, inner.getY(),
-                       trimX + 6.0f, inner.getY(),
-                       trimX, inner.getY() + 9.0f);
+    handle.addTriangle(trimX - 5.5f, inner.getY(),
+                       trimX + 5.5f, inner.getY(),
+                       trimX, inner.getY() + 8.0f);
     g.fillPath(handle);
 
-    // Trim ms badge
+    // Crisp solid white pill badge for start time
     const double trimMs = (static_cast<double>(trimSample) / sampleRate) * 1000.0;
-    const auto badgeText = "Start: " + juce::String(trimMs, 1) + " ms";
-    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-    const float badgeW = 92.0f;
-    const float badgeX = std::clamp(trimX + 6.0f, inner.getX() + 4.0f, inner.getRight() - badgeW - 4.0f);
-    const juce::Rectangle<float> badgeRect(badgeX, inner.getY() + 4.0f, badgeW, 18.0f);
-    g.setColour(juce::Colour(0xCC0F1117));
-    g.fillRoundedRectangle(badgeRect, 4.0f);
-    g.setColour(juce::Colour(0xFF00D4AA));
+    const auto badgeText = "START " + juce::String(trimMs, 1) + " MS";
+    g.setFont(fonts.makeBold(10.0f, 0.08f));
+    const float badgeW = 98.0f;
+    const float badgeX = std::clamp(trimX + 8.0f, inner.getX() + 4.0f, inner.getRight() - badgeW - 4.0f);
+    const juce::Rectangle<float> badgeRect(badgeX, inner.getY() + 4.0f, badgeW, 19.0f);
+
+    g.setColour(juce::Colour(0xFFF4F6FA));
+    g.fillRoundedRectangle(badgeRect, badgeRect.getHeight() * 0.5f);
+    g.setColour(juce::Colour(0xFF14161B));
     g.drawText(badgeText, badgeRect, juce::Justification::centred);
 }
 
