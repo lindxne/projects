@@ -88,19 +88,43 @@ void LindoneSnapkeyProcessor::loadAndAnalyzeFileAsync(const juce::File& file,
         LoadedBeatState next;
         next.file = file;
 
-        if (!file.loadFileAsData(next.originalBytes) || next.originalBytes.getSize() == 0)
+        bool reusedExistingBackup = false;
         {
-            next.statusMessage = "Failed to read file bytes.";
+            const juce::ScopedLock sl(stateLock);
+            if (beatState.hasFile && beatState.file == file && beatState.isTrimmed && beatState.originalBytes.getSize() > 0)
             {
-                const juce::ScopedLock sl(stateLock);
-                beatState = std::move(next);
+                next.originalBytes = beatState.originalBytes;
+                next.isTrimmed = true;
+                next.lastTrimmedMs = beatState.lastTrimmedMs;
+                reusedExistingBackup = true;
             }
-            busy.store(false);
-            juce::MessageManager::callAsync(cb);
-            return;
         }
 
-        std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(file));
+        if (!reusedExistingBackup)
+        {
+            if (!file.loadFileAsData(next.originalBytes) || next.originalBytes.getSize() == 0)
+            {
+                next.statusMessage = "Failed to read file bytes.";
+                {
+                    const juce::ScopedLock sl(stateLock);
+                    beatState = std::move(next);
+                }
+                busy.store(false);
+                juce::MessageManager::callAsync(cb);
+                return;
+            }
+        }
+
+        std::unique_ptr<juce::AudioFormatReader> reader;
+        if (reusedExistingBackup)
+        {
+            auto memStream = std::make_unique<juce::MemoryInputStream>(next.originalBytes, false);
+            reader.reset(formatManager.createReaderFor(std::move(memStream)));
+        }
+        else
+        {
+            reader.reset(formatManager.createReaderFor(file));
+        }
         if (reader == nullptr)
         {
             next.statusMessage = "Unsupported audio format: " + file.getFileExtension();
