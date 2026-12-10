@@ -148,6 +148,8 @@ public:
                          juce::Justification::centred, 1);
     }
 
+    int getSliderThumbRadius(juce::Slider&) override { return 8; }
+
     void drawLinearSlider(juce::Graphics& g,
                           int x, int y, int width, int height,
                           float sliderPos,
@@ -172,11 +174,9 @@ public:
             g.fillRoundedRectangle(track.withWidth(fillW), trackH * 0.5f);
         }
 
-        // Crisp pure-white circular thumb with soft halo
+        // Crisp pure-white circular thumb aligned with JUCE's sliderPos hit-testing
         const float thumbR = 7.0f;
-        const float cx = juce::jlimit(static_cast<float>(x) + thumbR,
-                                      static_cast<float>(x + width) - thumbR,
-                                      sliderPos);
+        const float cx = sliderPos;
         const float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
 
         g.setColour(juce::Colours::white.withAlpha(0.24f));
