@@ -214,11 +214,11 @@ void LindoneSnapkeyProcessor::reDetectStartSample()
     beatState.currentTrimSample = beatState.detectedStartSample;
 }
 
-void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
+bool LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
 {
     const juce::ScopedLock sl(stateLock);
     if (!beatState.hasFile)
-        return;
+        return false;
 
     const int startSample = (customStartSample >= 0) ? customStartSample : beatState.currentTrimSample;
     beatState.currentTrimSample = startSample;
@@ -226,7 +226,7 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
     if (beatState.wasTruncated)
     {
         beatState.statusMessage = "Cannot trim file longer than 20 minutes.";
-        return;
+        return false;
     }
 
     auto res = snapkey::AudioTrimmer::trimFileInPlace(
@@ -240,7 +240,7 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
     if (!res.success)
     {
         beatState.statusMessage = res.message;
-        return;
+        return false;
     }
 
     if (res.trimmedSamples > 0)
@@ -251,6 +251,7 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
         beatState.outputFile = res.outputFile.existsAsFile() ? res.outputFile : beatState.file;
         beatState.outputIsCacheWav = res.convertedToWav;
         beatState.statusMessage = res.message;
+        return true;
     }
     else if (beatState.isTrimmed)
     {
@@ -262,6 +263,7 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
             beatState.outputFile = beatState.file;
             beatState.outputIsCacheWav = false;
             beatState.statusMessage = "Trim set to 0 ms - using original file.";
+            return true;
         }
         else
         {
@@ -273,10 +275,12 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
                 beatState.lastTrimmedMs = 0.0;
                 beatState.outputFile = beatState.file;
                 beatState.statusMessage = "Trim set to 0 ms - restored original file.";
+                return true;
             }
             else
             {
                 beatState.statusMessage = err;
+                return false;
             }
         }
     }
@@ -286,7 +290,29 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
         beatState.lastTrimmedMs = 0.0;
         beatState.outputFile = beatState.file;
         beatState.statusMessage = res.message;
+        return true;
     }
+}
+
+bool LindoneSnapkeyProcessor::syncTrimToCurrentMarker(juce::File* outFileToDrag)
+{
+    const juce::ScopedLock sl(stateLock);
+    if (!beatState.hasFile)
+        return false;
+
+    const bool needsTrim = beatState.currentTrimSample > 0
+                           && (!beatState.isTrimmed || beatState.lastTrimmedSample != beatState.currentTrimSample);
+    const bool needsZeroRestore = beatState.currentTrimSample == 0 && beatState.isTrimmed;
+
+    if (needsTrim || needsZeroRestore)
+    {
+        if (!trimCurrentFileInPlace(beatState.currentTrimSample))
+            return false;
+    }
+
+    if (outFileToDrag != nullptr)
+        *outFileToDrag = beatState.getFileForDawDrag();
+    return true;
 }
 
 void LindoneSnapkeyProcessor::restoreOriginalFile()
@@ -313,6 +339,7 @@ void LindoneSnapkeyProcessor::restoreOriginalFile()
         beatState.isTrimmed = false;
         beatState.lastTrimmedSample = -1;
         beatState.lastTrimmedMs = 0.0;
+        beatState.currentTrimSample = 0;
         beatState.outputFile = beatState.file;
         beatState.statusMessage = "Restored original untouched file.";
     }

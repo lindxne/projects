@@ -179,23 +179,8 @@ LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
         processor.setAutoTrim(enabled);
         if (enabled)
         {
-            bool needsTrim = false;
-            int targetSample = 0;
-            {
-                const juce::ScopedLock sl(processor.getStateLock());
-                const auto& st = processor.getBeatState();
-                if (st.hasFile && st.currentTrimSample > 0
-                    && (!st.isTrimmed || st.lastTrimmedSample != st.currentTrimSample))
-                {
-                    needsTrim = true;
-                    targetSample = st.currentTrimSample;
-                }
-            }
-            if (needsTrim)
-            {
-                processor.trimCurrentFileInPlace(targetSample);
-                refreshFromProcessor();
-            }
+            processor.syncTrimToCurrentMarker();
+            refreshFromProcessor();
         }
     };
     addAndMakeVisible(autoTrimButton);
@@ -219,30 +204,13 @@ LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
     };
     addAndMakeVisible(restoreButton);
 
-    // Drag to DAW handle — auto-applies current trim point if not yet trimmed or marker moved
+    // Drag to DAW handle — atomically syncs current trim point (or zero restore) before dragging
     dragToDawHandle.getFileToDrag = [this]() -> juce::File
     {
-        bool needsTrim = false;
-        int targetSample = 0;
-        {
-            const juce::ScopedLock sl(processor.getStateLock());
-            const auto& st = processor.getBeatState();
-            if (st.hasFile && st.currentTrimSample > 0
-                && (!st.isTrimmed || st.lastTrimmedSample != st.currentTrimSample))
-            {
-                needsTrim = true;
-                targetSample = st.currentTrimSample;
-            }
-        }
-
-        if (needsTrim)
-        {
-            processor.trimCurrentFileInPlace(targetSample);
-            refreshFromProcessor();
-        }
-
-        const juce::ScopedLock sl(processor.getStateLock());
-        return processor.getBeatState().getFileForDawDrag();
+        juce::File dragFile;
+        const bool ok = processor.syncTrimToCurrentMarker(&dragFile);
+        refreshFromProcessor();
+        return ok ? dragFile : juce::File();
     };
     addAndMakeVisible(dragToDawHandle);
 

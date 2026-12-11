@@ -78,7 +78,8 @@ public:
     void loadAndAnalyzeFileAsync(const juce::File& file,
                                  std::function<void()> onStateUpdated);
     void reDetectStartSample();
-    void trimCurrentFileInPlace(int customStartSample = -1);
+    bool trimCurrentFileInPlace(int customStartSample = -1);
+    bool syncTrimToCurrentMarker(juce::File* outFileToDrag = nullptr);
     void restoreOriginalFile();
 
     // Settings
