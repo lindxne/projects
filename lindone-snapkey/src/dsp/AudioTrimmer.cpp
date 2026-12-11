@@ -242,13 +242,32 @@ TrimResult AudioTrimmer::writeSampleAccurateWav(const juce::File& outFile,
         return res;
     }
 
+    juce::File finalOutFile = outFile;
     if (outFile.existsAsFile())
     {
         if (!tempFile.replaceFileIn(outFile))
         {
-            tempFile.deleteFile();
-            res.message = "Could not replace output file (is it locked by your DAW?).";
-            return res;
+            if (isCacheWav)
+            {
+                auto fallback = outFile.getParentDirectory().getNonexistentChildFile(
+                    outFile.getFileNameWithoutExtension(), ".wav", false);
+                if (tempFile.moveFileTo(fallback))
+                {
+                    finalOutFile = fallback;
+                }
+                else
+                {
+                    tempFile.deleteFile();
+                    res.message = "Could not save cached WAV file.";
+                    return res;
+                }
+            }
+            else
+            {
+                tempFile.deleteFile();
+                res.message = "Could not replace output file (is it locked by your DAW?).";
+                return res;
+            }
         }
     }
     else if (!tempFile.moveFileTo(outFile))
@@ -261,7 +280,7 @@ TrimResult AudioTrimmer::writeSampleAccurateWav(const juce::File& outFile,
     res.success = true;
     res.trimmedSamples = start;
     res.trimmedMs = (static_cast<double>(start) / sampleRate) * 1000.0;
-    res.outputFile = outFile;
+    res.outputFile = finalOutFile;
     res.convertedToWav = isCacheWav;
     res.message = isCacheWav
         ? ("Trimmed " + juce::String(res.trimmedMs, 1) + " ms (exact WAV, 0 ms tail)")

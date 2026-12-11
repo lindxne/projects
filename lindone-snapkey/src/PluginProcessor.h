@@ -28,6 +28,7 @@ public:
 
         int detectedStartSample = 0;
         int currentTrimSample = 0;
+        int lastTrimmedSample = -1;
         bool isTrimmed = false;
         double lastTrimmedMs = 0.0;
         juce::String statusMessage;

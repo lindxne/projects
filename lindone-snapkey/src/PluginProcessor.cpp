@@ -176,6 +176,7 @@ void LindoneSnapkeyProcessor::loadAndAnalyzeFileAsync(const juce::File& file,
                 next.detectedStartSample);
 
             next.isTrimmed = trimRes.success && trimRes.trimmedSamples > 0;
+            next.lastTrimmedSample = next.isTrimmed ? trimRes.trimmedSamples : -1;
             next.lastTrimmedMs = trimRes.trimmedMs;
             next.outputFile = trimRes.outputFile.existsAsFile() ? trimRes.outputFile : next.file;
             next.outputIsCacheWav = trimRes.convertedToWav;
@@ -245,6 +246,7 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
     if (res.trimmedSamples > 0)
     {
         beatState.isTrimmed = true;
+        beatState.lastTrimmedSample = res.trimmedSamples;
         beatState.lastTrimmedMs = res.trimmedMs;
         beatState.outputFile = res.outputFile.existsAsFile() ? res.outputFile : beatState.file;
         beatState.outputIsCacheWav = res.convertedToWav;
@@ -255,6 +257,7 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
         if (beatState.outputIsCacheWav)
         {
             beatState.isTrimmed = false;
+            beatState.lastTrimmedSample = -1;
             beatState.lastTrimmedMs = 0.0;
             beatState.outputFile = beatState.file;
             beatState.outputIsCacheWav = false;
@@ -266,6 +269,7 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
             if (snapkey::AudioTrimmer::restoreOriginalInPlace(beatState.file, beatState.originalBytes, err))
             {
                 beatState.isTrimmed = false;
+                beatState.lastTrimmedSample = -1;
                 beatState.lastTrimmedMs = 0.0;
                 beatState.outputFile = beatState.file;
                 beatState.statusMessage = "Trim set to 0 ms - restored original file.";
@@ -278,6 +282,7 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
     }
     else
     {
+        beatState.lastTrimmedSample = -1;
         beatState.lastTrimmedMs = 0.0;
         beatState.outputFile = beatState.file;
         beatState.statusMessage = res.message;
@@ -293,6 +298,7 @@ void LindoneSnapkeyProcessor::restoreOriginalFile()
     if (beatState.outputIsCacheWav)
     {
         beatState.isTrimmed = false;
+        beatState.lastTrimmedSample = -1;
         beatState.lastTrimmedMs = 0.0;
         beatState.currentTrimSample = 0;
         beatState.outputFile = beatState.file;
@@ -305,6 +311,7 @@ void LindoneSnapkeyProcessor::restoreOriginalFile()
     if (snapkey::AudioTrimmer::restoreOriginalInPlace(beatState.file, beatState.originalBytes, err))
     {
         beatState.isTrimmed = false;
+        beatState.lastTrimmedSample = -1;
         beatState.lastTrimmedMs = 0.0;
         beatState.outputFile = beatState.file;
         beatState.statusMessage = "Restored original untouched file.";

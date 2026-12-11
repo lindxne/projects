@@ -8,15 +8,15 @@ namespace snapkey
 
 namespace
 {
-// Blended Edma (modern electronic/hip-hop) + Sha'ath key profiles
+// Essentia EDMA key profiles (Faraldo et al. — calibrated for modern electronic, hip-hop, phonk, pop)
 constexpr std::array<double, 12> kMajorProfile = {
-    1.00, 0.31, 0.52, 0.38, 0.65, 0.60,
-    0.35, 0.81, 0.34, 0.52, 0.39, 0.42
+    1.00, 0.29, 0.50, 0.40, 0.60, 0.56,
+    0.32, 0.80, 0.31, 0.45, 0.42, 0.39
 };
 
 constexpr std::array<double, 12> kMinorProfile = {
-    1.00, 0.36, 0.49, 0.77, 0.37, 0.56,
-    0.35, 0.75, 0.55, 0.38, 0.53, 0.40
+    1.00, 0.31, 0.44, 0.72, 0.35, 0.48,
+    0.31, 0.78, 0.50, 0.34, 0.56, 0.36
 };
 
 // Flat-preferred roots for clean musical naming (e.g. Bb, Eb, Ab)
@@ -27,7 +27,7 @@ constexpr bool kMajorPreferFlat[12] = {
 
 constexpr bool kMinorPreferFlat[12] = {
     false, false, false, true, false, false,
-    false, false, false, false, true, false
+    false, false, true, false, true, false
 };
 
 double pearsonCorrelation(const std::array<double, 12>& a, const std::array<double, 12>& b, int shift)
@@ -158,7 +158,7 @@ KeyResult KeyDetector::matchChroma(const std::array<double, 12>& chroma)
                     + camelotCode(relRoot, relMinor) + ")";
 
     const double margin = std::max(0.0, bestCorr - secondCorr);
-    const double rawConf = std::clamp((bestCorr * 0.75) + (margin * 1.25), 0.0, 1.0);
+    const double rawConf = std::clamp((bestCorr * 0.78) + (margin * 1.40), 0.0, 1.0);
     res.confidence = static_cast<float>(rawConf);
     return res;
 }
@@ -241,40 +241,68 @@ KeyResult KeyDetector::analyzeBuffer(const juce::AudioBuffer<float>& buffer,
     constexpr int fftSize = 1 << fftOrder;
     constexpr int hopSize = fftSize / 2; // 2048 (~93 ms)
 
-    // Analyze up to 60 seconds across the track
-    const int maxSrcSamples = std::min(avail, static_cast<int>(sampleRate * 60.0));
+    // Analyze up to 90 seconds of audio
+    const int maxSrcSamples = std::min(avail, static_cast<int>(sampleRate * 90.0));
     const int workLen = maxSrcSamples / decimate;
     if (workLen < fftSize)
         return {};
 
     std::vector<float> mono(static_cast<size_t>(workLen), 0.0f);
-    const float invNorm = 1.0f / static_cast<float>(numChannels * decimate);
-    for (int i = 0; i < workLen; ++i)
+    const float invCh = 1.0f / static_cast<float>(numChannels);
+    auto readMono = [&](int idx) -> float
     {
-        float sum = 0.0f;
-        const int base = begin + i * decimate;
-        for (int d = 0; d < decimate; ++d)
-            for (int ch = 0; ch < numChannels; ++ch)
-                sum += buffer.getSample(ch, base + d);
-        mono[static_cast<size_t>(i)] = sum * invNorm;
+        const int clamped = std::clamp(idx, 0, totalSamples - 1);
+        float s = 0.0f;
+        for (int ch = 0; ch < numChannels; ++ch)
+            s += buffer.getSample(ch, clamped);
+        return s * invCh;
+    };
+
+    if (decimate == 2)
+    {
+        // 7-tap low-pass FIR before 2x decimation to prevent high-frequency hi-hats/distortion from aliasing into chroma
+        constexpr float kFir[7] = { -0.043f, 0.0f, 0.293f, 0.500f, 0.293f, 0.0f, -0.043f };
+        for (int i = 0; i < workLen; ++i)
+        {
+            const int center = begin + i * 2;
+            float acc = 0.0f;
+            for (int k = -3; k <= 3; ++k)
+                acc += kFir[k + 3] * readMono(center + k);
+            mono[static_cast<size_t>(i)] = acc;
+        }
+    }
+    else
+    {
+        for (int i = 0; i < workLen; ++i)
+            mono[static_cast<size_t>(i)] = readMono(begin + i);
     }
 
     const int numFrames = (workLen - fftSize) / hopSize + 1;
     if (numFrames <= 0)
         return {};
 
+    // Blackman-Harris window (high sidelobe rejection for crisp harmonic peaks)
     juce::dsp::FFT fft(fftOrder);
-    std::vector<float> hann(static_cast<size_t>(fftSize), 0.0f);
+    std::vector<float> window(static_cast<size_t>(fftSize), 0.0f);
+    double winSum = 0.0;
     for (int i = 0; i < fftSize; ++i)
-        hann[static_cast<size_t>(i)] =
-            0.5f * (1.0f - std::cos(2.0f * juce::MathConstants<float>::pi * static_cast<float>(i) / static_cast<float>(fftSize - 1)));
+    {
+        const double phase = 2.0 * juce::MathConstants<double>::pi * static_cast<double>(i) / static_cast<double>(fftSize - 1);
+        const double w = 0.35875
+                       - 0.48829 * std::cos(phase)
+                       + 0.14128 * std::cos(2.0 * phase)
+                       - 0.01168 * std::cos(3.0 * phase);
+        window[static_cast<size_t>(i)] = static_cast<float>(w);
+        winSum += w;
+    }
+    const float invWinSum = static_cast<float>(1.0 / std::max(1.0, winSum));
 
     const double binHz = workSr / static_cast<double>(fftSize);
     const int minBin = std::max(1, static_cast<int>(std::floor(40.0 / binHz)));
-    const int maxBin = std::min((fftSize / 2) - 1, static_cast<int>(std::ceil(2150.0 / binHz)));
+    const int maxBin = std::min((fftSize / 2) - 1, static_cast<int>(std::ceil(5000.0 / binHz)));
     const int numKeepBins = maxBin - minBin + 1;
 
-    // Build magnitude spectrogram for harmonic/percussive separation (HPSS)
+    // 1. Magnitude spectrogram (40 Hz .. 5000 Hz)
     std::vector<float> spec(static_cast<size_t>(numFrames) * static_cast<size_t>(numKeepBins), 0.0f);
     std::vector<float> fftBuf(static_cast<size_t>(fftSize * 2), 0.0f);
 
@@ -283,28 +311,32 @@ KeyResult KeyDetector::analyzeBuffer(const juce::AudioBuffer<float>& buffer,
         std::fill(fftBuf.begin(), fftBuf.end(), 0.0f);
         const int pos = f * hopSize;
         for (int i = 0; i < fftSize; ++i)
-            fftBuf[static_cast<size_t>(i)] = mono[static_cast<size_t>(pos + i)] * hann[static_cast<size_t>(i)];
+            fftBuf[static_cast<size_t>(i)] = mono[static_cast<size_t>(pos + i)] * window[static_cast<size_t>(i)];
 
         fft.performFrequencyOnlyForwardTransform(fftBuf.data());
-        const float invFftScale = 2.0f / static_cast<float>(fftSize);
         float* row = spec.data() + static_cast<size_t>(f) * static_cast<size_t>(numKeepBins);
         for (int b = 0; b < numKeepBins; ++b)
-            row[b] = fftBuf[static_cast<size_t>(minBin + b)] * invFftScale;
+            row[b] = fftBuf[static_cast<size_t>(minBin + b)] * invWinSum;
     }
 
-    // Harmonic-Percussive Source Separation (HPSS):
-    // Horizontal median (time) isolates pitched sustained harmonics; vertical median (freq) isolates drums/percussion.
-    std::vector<double> meanHarmLogMag(static_cast<size_t>(numKeepBins), 0.0);
-    constexpr int kTimeHalf = 5; // 11-frame (~1.0s) median filter across time
-    constexpr int kFreqHalf = 5; // 11-bin (~59 Hz) median filter across frequency
+    // 2. HPSS (Harmonic-Percussive Source Separation) + Spectral Whitening + Peak Picking
+    std::vector<double> meanPeaks(static_cast<size_t>(numKeepBins), 0.0);
+    std::vector<float> harmRow(static_cast<size_t>(numKeepBins), 0.0f);
+
+    constexpr int kTimeHalf = 4; // 9-frame median across time (sustained pitched harmonics)
+    constexpr int kFreqHalf = 4; // 9-bin median across frequency (percussive transients)
+    constexpr int kWhiteHalf = 12; // 25-bin (~135 Hz) local spectral envelope for whitening
     float tBuf[2 * kTimeHalf + 1];
     float fBuf[2 * kFreqHalf + 1];
+    float wBuf[2 * kWhiteHalf + 1];
 
     const bool useHpss = (numFrames >= 7);
 
     for (int f = 0; f < numFrames; ++f)
     {
         const float* row = spec.data() + static_cast<size_t>(f) * static_cast<size_t>(numKeepBins);
+
+        // Harmonic masking
         for (int b = 0; b < numKeepBins; ++b)
         {
             float s = row[b];
@@ -326,65 +358,104 @@ KeyResult KeyDetector::analyzeBuffer(const juce::AudioBuffer<float>& buffer,
 
                 const float h2 = h * h;
                 const float p2 = p * p;
-                const float mask = h2 / (h2 + p2 + 1e-12f);
-                s *= mask;
+                s *= h2 / (h2 + p2 + 1e-12f);
             }
-            meanHarmLogMag[static_cast<size_t>(b)] += std::log1p(10.0 * static_cast<double>(s));
+            harmRow[static_cast<size_t>(b)] = s;
+        }
+
+        // Spectral peak picking + local median whitening
+        for (int b = 1; b < numKeepBins - 1; ++b)
+        {
+            const float s = harmRow[static_cast<size_t>(b)];
+            if (s <= harmRow[static_cast<size_t>(b - 1)] || s <= harmRow[static_cast<size_t>(b + 1)])
+                continue;
+
+            int wn = 0;
+            const int wLo = std::max(0, b - kWhiteHalf);
+            const int wHi = std::min(numKeepBins - 1, b + kWhiteHalf);
+            for (int wb = wLo; wb <= wHi; ++wb)
+                wBuf[wn++] = harmRow[static_cast<size_t>(wb)];
+            const float env = medianOfSmall(wBuf, wn) + 1e-5f;
+
+            const double whitened = std::clamp(static_cast<double>(s / env) - 1.0, 0.0, 200.0);
+            if (whitened > 0.0)
+                meanPeaks[static_cast<size_t>(b)] += whitened * std::log1p(20.0 * static_cast<double>(s));
         }
     }
 
     const double invFrames = 1.0 / static_cast<double>(numFrames);
-    for (double& v : meanHarmLogMag)
+    for (double& v : meanPeaks)
         v *= invFrames;
 
-    // 36-bin (1/3 semitone) tuning estimation to handle detuned/pitched beats
-    std::array<double, 36> chroma36 {};
+    // Precompute MIDI note per bin
+    std::vector<double> binMidi(static_cast<size_t>(numKeepBins), 0.0);
     for (int b = 0; b < numKeepBins; ++b)
     {
         const double freq = static_cast<double>(minBin + b) * binHz;
-        if (freq < 65.0 || freq > 2100.0)
-            continue;
-        const double midi = 69.0 + 12.0 * std::log2(freq / 440.0);
-        const int b36 = ((static_cast<int>(std::round(midi * 3.0)) % 36) + 36) % 36;
-        chroma36[static_cast<size_t>(b36)] += meanHarmLogMag[static_cast<size_t>(b)];
+        binMidi[static_cast<size_t>(b)] = 69.0 + 12.0 * std::log2(freq / 440.0);
     }
 
-    int bestShift36 = 0;
-    double bestShiftSum = -1.0;
-    for (int s : { -1, 0, 1 })
+    // 3. Fine tuning estimation in [-0.45, +0.45] semitones using melodic midrange peaks only (180..2500 Hz)
+    // so pitch-sweeping kick drums / sub-bass below 180 Hz cannot hijack tuning.
+    double bestTune = 0.0;
+    double bestTuneScore = -1.0;
+    for (int step = -9; step <= 9; ++step)
     {
-        double sum = 0.0;
-        for (int k = 0; k < 12; ++k)
-            sum += chroma36[static_cast<size_t>(((k * 3 + s) % 36 + 36) % 36)];
-        if (sum > bestShiftSum)
+        const double shift = static_cast<double>(step) * 0.05;
+        double score = 0.0;
+        for (int b = 0; b < numKeepBins; ++b)
         {
-            bestShiftSum = sum;
-            bestShift36 = s;
+            const double freq = static_cast<double>(minBin + b) * binHz;
+            if (freq < 180.0 || freq > 2500.0)
+                continue;
+            const double pk = meanPeaks[static_cast<size_t>(b)];
+            if (pk <= 0.0)
+                continue;
+            const double shifted = binMidi[static_cast<size_t>(b)] - shift;
+            const double dist = std::abs(shifted - std::round(shifted));
+            score += pk * std::exp(-0.5 * (dist / 0.12) * (dist / 0.12));
+        }
+        if (score > bestTuneScore)
+        {
+            bestTuneScore = score;
+            bestTune = shift;
         }
     }
-    const double tuningSemi = static_cast<double>(bestShift36) / 3.0;
 
-    // Build 12-bin harmonic chroma with Gaussian semitone weighting
-    std::array<double, 12> totalChroma {};
+    // 4. Essentia-style HPCP with 4-harmonic sub-harmonic summation (s = 0.6^(h-1))
+    constexpr double kHarmShifts[4]  = { 0.0, 12.0, 19.01955, 24.0 };
+    constexpr double kHarmWeights[4] = { 1.0, 0.60, 0.36,     0.216 };
+
+    std::array<double, 12> hpcp {};
     for (int b = 0; b < numKeepBins; ++b)
     {
         const double freq = static_cast<double>(minBin + b) * binHz;
-        if (freq < 65.0 || freq > 2100.0)
+        if (freq < 65.0)
+            continue;
+        const double pk = meanPeaks[static_cast<size_t>(b)];
+        if (pk <= 0.0)
             continue;
 
-        const double midi = 69.0 + 12.0 * std::log2(freq / 440.0) - tuningSemi;
-        const double nearest = std::round(midi);
-        const double dist = std::abs(midi - nearest);
-        if (dist > 0.40)
-            continue;
+        const double mBase = binMidi[static_cast<size_t>(b)] - bestTune;
+        for (int h = 0; h < 4; ++h)
+        {
+            const double mFund = mBase - kHarmShifts[h];
+            if (mFund < 36.0 || mFund > 96.0)
+                continue;
 
-        const double pitchWeight = std::exp(-0.5 * (dist / 0.18) * (dist / 0.18));
-        const double bandWeight = (freq >= 70.0 && freq <= 900.0) ? 1.30 : 0.85;
-        const int pc = ((static_cast<int>(nearest) % 12) + 12) % 12;
-        totalChroma[static_cast<size_t>(pc)] += meanHarmLogMag[static_cast<size_t>(b)] * pitchWeight * bandWeight;
+            const double nearest = std::round(mFund);
+            const double dist = std::abs(mFund - nearest);
+            if (dist >= 0.5)
+                continue;
+
+            const double c = std::cos(juce::MathConstants<double>::pi * dist);
+            const double win = c * c;
+            const int pc = ((static_cast<int>(nearest) % 12) + 12) % 12;
+            hpcp[static_cast<size_t>(pc)] += pk * kHarmWeights[h] * win;
+        }
     }
 
-    return matchChroma(totalChroma);
+    return matchChroma(hpcp);
 }
 
 void KeyDetector::prepareLive(double sampleRate)
