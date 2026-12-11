@@ -9,8 +9,10 @@ namespace snapkey
 
 juce::File AudioTrimmer::getCacheDirectory()
 {
-    auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
-                   .getChildFile("LindoneSnapkey");
+    auto dir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                   .getChildFile("Lindone")
+                   .getChildFile("Snapkey")
+                   .getChildFile("Cache");
     if (!dir.exists())
         dir.createDirectory();
     return dir;
@@ -388,8 +390,12 @@ TrimResult AudioTrimmer::trimFileInPlace(const juce::File& targetFile,
     const auto ext = targetFile.getFileExtension().toLowerCase();
     if (ext == ".mp3" || ext == ".ogg")
     {
-        // Exact sample-accurate trim: write 24-bit WAV into Snapkey cache dir (0.0 ms MP3 delay, no duplicate in beats folder)
-        const auto cacheWav = getCacheDirectory().getChildFile(targetFile.getFileNameWithoutExtension() + ".wav");
+        // Exact sample-accurate trim: write 24-bit WAV into per-user, per-source-path cache dir
+        // so the DAW clip keeps the clean "<stem>.wav" name without collisions across folders.
+        const auto pathHash = juce::String::toHexString(targetFile.getFullPathName().hashCode64());
+        const auto cacheWav = getCacheDirectory()
+                                  .getChildFile(pathHash)
+                                  .getChildFile(targetFile.getFileNameWithoutExtension() + ".wav");
         return writeSampleAccurateWav(cacheWav, decodedOriginal, sampleRate, 24, trimSample, true);
     }
 
