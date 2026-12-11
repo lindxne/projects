@@ -72,13 +72,36 @@ jobs:
           Copy-Item -Recurse "lindone-snapkey/build/LindoneSnapkey_artefacts/Release/VST3/Lindone Snapkey.vst3" dist/Windows/
           Copy-Item "lindone-snapkey/build/LindoneSnapkey_artefacts/Release/Standalone/Lindone Snapkey.exe" dist/Windows/
 
-      - name: Package Artifacts (macOS)
+      - name: Build Windows Installer (Inno Setup)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p dist-installer/Windows
+          choco install innosetup -y --no-progress
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" lindone-snapkey/installer/LindoneSnapkey.iss
+
+      - name: Package Artifacts & Installer (macOS)
         if: runner.os == 'macOS'
         run: |
-          mkdir -p dist/macOS
+          mkdir -p dist/macOS dist-installer/macOS
           cp -R "lindone-snapkey/build/LindoneSnapkey_artefacts/Release/VST3/Lindone Snapkey.vst3" dist/macOS/
           cp -R "lindone-snapkey/build/LindoneSnapkey_artefacts/Release/AU/Lindone Snapkey.component" dist/macOS/
           cp -R "lindone-snapkey/build/LindoneSnapkey_artefacts/Release/Standalone/Lindone Snapkey.app" dist/macOS/
+
+          mkdir -p pkg_root/vst3 pkg_root/au pkg_root/app
+          cp -R "dist/macOS/Lindone Snapkey.vst3" pkg_root/vst3/
+          cp -R "dist/macOS/Lindone Snapkey.component" pkg_root/au/
+          cp -R "dist/macOS/Lindone Snapkey.app" pkg_root/app/
+
+          pkgbuild --root pkg_root/vst3 --identifier com.lindone.snapkey.vst3 --version 1.0.0 --install-location "/Library/Audio/Plug-Ins/VST3" dist-installer/vst3.pkg
+          pkgbuild --root pkg_root/au --identifier com.lindone.snapkey.au --version 1.0.0 --install-location "/Library/Audio/Plug-Ins/Components" dist-installer/au.pkg
+          pkgbuild --root pkg_root/app --identifier com.lindone.snapkey.app --version 1.0.0 --install-location "/Applications" dist-installer/app.pkg
+
+          productbuild \
+            --package dist-installer/vst3.pkg \
+            --package dist-installer/au.pkg \
+            --package dist-installer/app.pkg \
+            "dist-installer/macOS/Lindone-Snapkey-macOS.pkg"
 
       - name: Package Artifacts (Linux)
         if: runner.os == 'Linux'
@@ -92,4 +115,20 @@ jobs:
         with:
           name: ${{ matrix.artifact_name }}
           path: dist/${{ matrix.name }}/
+          if-no-files-found: error
+
+      - name: Upload Windows Installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LindoneSnapkey-Setup-Windows
+          path: dist-installer/Windows/Lindone-Snapkey-Setup.exe
+          if-no-files-found: error
+
+      - name: Upload macOS Installer
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LindoneSnapkey-Installer-macOS
+          path: dist-installer/macOS/Lindone-Snapkey-macOS.pkg
           if-no-files-found: error
