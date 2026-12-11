@@ -304,7 +304,7 @@ bool LindoneSnapkeyProcessor::syncTrimToCurrentMarker(juce::File* outFileToDrag)
                            && (!beatState.isTrimmed || beatState.lastTrimmedSample != beatState.currentTrimSample);
     const bool needsZeroRestore = beatState.currentTrimSample == 0 && beatState.isTrimmed;
 
-    if (needsTrim || needsZeroRestore)
+    if (!beatState.wasTruncated && (needsTrim || needsZeroRestore))
     {
         if (!trimCurrentFileInPlace(beatState.currentTrimSample))
             return false;
