@@ -15,6 +15,8 @@ public:
     {
         bool hasFile = false;
         juce::File file;
+        juce::File outputFile; // File dragged to DAW (exact cache WAV for trimmed MP3, or file itself)
+        bool outputIsCacheWav = false;
         juce::MemoryBlock originalBytes;
         juce::AudioBuffer<float> decodedOriginal;
         double sampleRate = 44100.0;
@@ -29,6 +31,13 @@ public:
         bool isTrimmed = false;
         double lastTrimmedMs = 0.0;
         juce::String statusMessage;
+
+        juce::File getFileForDawDrag() const
+        {
+            if (isTrimmed && outputFile.existsAsFile())
+                return outputFile;
+            return file;
+        }
     };
 
     LindoneSnapkeyProcessor();
@@ -73,7 +82,7 @@ public:
 
     // Settings
     float getThresholdDb() const { return thresholdDb.load(); }
-    void setThresholdDb(float db) { thresholdDb.store(juce::jlimit(-60.0f, -12.0f, db)); }
+    void setThresholdDb(float db) { thresholdDb.store(juce::jlimit(-50.0f, -6.0f, db)); }
 
     bool getAutoTrim() const { return autoTrimOnDrop.load(); }
     void setAutoTrim(bool enabled) { autoTrimOnDrop.store(enabled); }
@@ -95,7 +104,7 @@ private:
 
     std::atomic<bool> showingFileKey { false };
     std::atomic<bool> autoTrimOnDrop { true };
-    std::atomic<float> thresholdDb { -40.0f };
+    std::atomic<float> thresholdDb { -18.0f };
     std::atomic<bool> busy { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LindoneSnapkeyProcessor)

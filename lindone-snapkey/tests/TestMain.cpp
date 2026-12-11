@@ -372,27 +372,34 @@ bool testMp3InPlaceTrim()
         return false;
     }
 
-    // Re-decode trimmed MP3 and confirm silence is gone (< 45 ms due to 26ms MP3 frame granularity)
+    // Re-decode trimmed sample-accurate WAV output and confirm leading silence is < 5 ms (0 ms MP3 delay!)
     {
-        std::unique_ptr<juce::AudioFormatReader> reader(fm.createReaderFor(mp3File));
+        if (!res.outputFile.existsAsFile() || !res.convertedToWav)
+        {
+            std::cerr << "FAIL: Expected sample-accurate WAV output file for MP3 trim!\n";
+            tempDir.deleteRecursively();
+            return false;
+        }
+        std::unique_ptr<juce::AudioFormatReader> reader(fm.createReaderFor(res.outputFile));
         if (reader == nullptr)
         {
-            std::cerr << "FAIL: Trimmed MP3 could not be decoded!\n";
+            std::cerr << "FAIL: Trimmed WAV output could not be decoded!\n";
             tempDir.deleteRecursively();
             return false;
         }
         juce::AudioBuffer<float> postBuf(static_cast<int>(reader->numChannels), static_cast<int>(reader->lengthInSamples));
         reader->read(&postBuf, 0, postBuf.getNumSamples(), 0, true, true);
-        const int postStart = snapkey::AudioTrimmer::detectStartSample(postBuf, reader->sampleRate, -40.0f, 0.0f);
+        const int postStart = snapkey::AudioTrimmer::detectStartSample(postBuf, reader->sampleRate, -18.0f, 0.0f);
         const double postMs = (static_cast<double>(postStart) / reader->sampleRate) * 1000.0;
-        std::cout << "[Mp3TrimTest] post-trim MP3 leading silence: " << postMs << " ms\n";
-        // Re-decode trimmed MP3 and confirm silence is gone (< 65 ms due to 26ms MP3 frame + bit-reservoir alignment)
-        if (postMs > 65.0)
+        std::cout << "[Mp3TrimTest] post-trim exact WAV leading silence: " << postMs << " ms\n";
+        if (postMs > 5.0)
         {
-            std::cerr << "FAIL: Post-trim MP3 silence still too long: " << postMs << " ms\n";
+            std::cerr << "FAIL: Post-trim WAV silence still too long: " << postMs << " ms\n";
+            res.outputFile.deleteFile();
             tempDir.deleteRecursively();
             return false;
         }
+        res.outputFile.deleteFile();
     }
 
     // Confirm Restore Original

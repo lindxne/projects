@@ -12,24 +12,27 @@ struct TrimResult
     bool success = false;
     int trimmedSamples = 0;
     double trimmedMs = 0.0;
+    juce::File outputFile;
+    bool convertedToWav = false;
     juce::String message;
 };
 
 class AudioTrimmer
 {
 public:
-    // Detects the sample index where audible audio begins.
-    // Scans with a 2 ms peak/RMS window against thresholdDb, backs up by preRollMs,
-    // and snaps to the nearest zero-crossing.
+    // Detects the sample index where the first real musical transient begins.
+    // Ignores MP3 MDCT pre-echo and stray single-sample clicks using a 2-block sustained
+    // peak check against thresholdDb, backs up by preRollMs, and snaps to nearest zero-crossing.
     static int detectStartSample(const juce::AudioBuffer<float>& buffer,
                                  double sampleRate,
-                                 float thresholdDb = -40.0f,
-                                 float preRollMs = 2.0f);
+                                 float thresholdDb = -18.0f,
+                                 float preRollMs = 1.0f);
 
-    // Trims leading silence IN-PLACE on targetFile using originalBytes as source.
-    // Never creates duplicate files (uses an atomic temp file that replaces targetFile).
-    // - MP3: lossless MPEG frame-level trim (preserves ID3v2, skips stale Xing/Info).
-    // - WAV / AIFF / FLAC: sample-accurate lossless PCM rewrite in-place.
+    // Sample-accurate trim (0.0 ms leading silence):
+    // - WAV / AIFF / FLAC: rewrites targetFile atomically in-place (lossless, sample-accurate).
+    // - MP3 / OGG: writes a sample-accurate 24-bit WAV to Snapkey's cache directory
+    //   (<temp>/LindoneSnapkey/<name>.wav) so there is zero MP3 frame/decoder delay
+    //   and zero duplicate files in the user's beats folder.
     static TrimResult trimFileInPlace(const juce::File& targetFile,
                                       const juce::MemoryBlock& originalBytes,
                                       const juce::AudioBuffer<float>& decodedOriginal,
@@ -48,11 +51,16 @@ public:
                                 size_t numBytes,
                                 juce::String& errorOut);
 
+    // Cache directory for sample-accurate WAV exports of MP3/OGG beats.
+    static juce::File getCacheDirectory();
+
 private:
-    static TrimResult trimMp3InPlace(const juce::File& targetFile,
-                                     const juce::MemoryBlock& originalBytes,
-                                     double sampleRate,
-                                     int trimSample);
+    static TrimResult writeSampleAccurateWav(const juce::File& outFile,
+                                             const juce::AudioBuffer<float>& decodedOriginal,
+                                             double sampleRate,
+                                             int bitsPerSample,
+                                             int trimSample,
+                                             bool isCacheWav);
 
     static TrimResult trimPcmInPlace(const juce::File& targetFile,
                                      const juce::AudioBuffer<float>& decodedOriginal,

@@ -67,7 +67,7 @@ void LindoneSnapkeyProcessor::setStateInformation(const void* data, int sizeInBy
         auto state = juce::ValueTree::fromXml(*xml);
         if (state.isValid())
         {
-            setThresholdDb(static_cast<float>(state.getProperty("thresholdDb", -40.0f)));
+            setThresholdDb(static_cast<float>(state.getProperty("thresholdDb", -18.0f)));
             setAutoTrim(static_cast<bool>(state.getProperty("autoTrim", true)));
         }
     }
@@ -151,8 +151,9 @@ void LindoneSnapkeyProcessor::loadAndAnalyzeFileAsync(const juce::File& file,
         reader.reset(); // Close file handle BEFORE any in-place overwrite (critical on Windows!)
 
         next.hasFile = true;
+        next.outputFile = file;
         next.detectedStartSample = snapkey::AudioTrimmer::detectStartSample(
-            next.decodedOriginal, next.sampleRate, thresh, 2.0f);
+            next.decodedOriginal, next.sampleRate, thresh, 1.0f);
         next.currentTrimSample = next.detectedStartSample;
 
         next.fileKey = snapkey::KeyDetector::analyzeBuffer(
@@ -160,10 +161,9 @@ void LindoneSnapkeyProcessor::loadAndAnalyzeFileAsync(const juce::File& file,
         next.bpm = snapkey::BpmDetector::estimateBpm(
             next.decodedOriginal, next.sampleRate, next.detectedStartSample);
 
-        const bool isMp3 = next.file.getFileExtension().equalsIgnoreCase(".mp3");
-        if (next.wasTruncated && !isMp3)
+        if (next.wasTruncated)
         {
-            next.statusMessage = "File exceeds 20-minute limit for in-place PCM trimming (key detected only).";
+            next.statusMessage = "File exceeds 20-minute limit for trimming (key/BPM detected only).";
         }
         else if (doAutoTrim && next.detectedStartSample > 0)
         {
@@ -177,6 +177,8 @@ void LindoneSnapkeyProcessor::loadAndAnalyzeFileAsync(const juce::File& file,
 
             next.isTrimmed = trimRes.success && trimRes.trimmedSamples > 0;
             next.lastTrimmedMs = trimRes.trimmedMs;
+            next.outputFile = trimRes.outputFile.existsAsFile() ? trimRes.outputFile : next.file;
+            next.outputIsCacheWav = trimRes.convertedToWav;
             next.statusMessage = trimRes.message;
         }
         else if (next.detectedStartSample > 0)
@@ -207,7 +209,7 @@ void LindoneSnapkeyProcessor::reDetectStartSample()
         return;
 
     beatState.detectedStartSample = snapkey::AudioTrimmer::detectStartSample(
-        beatState.decodedOriginal, beatState.sampleRate, thresholdDb.load(), 2.0f);
+        beatState.decodedOriginal, beatState.sampleRate, thresholdDb.load(), 1.0f);
     beatState.currentTrimSample = beatState.detectedStartSample;
 }
 
@@ -220,10 +222,9 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
     const int startSample = (customStartSample >= 0) ? customStartSample : beatState.currentTrimSample;
     beatState.currentTrimSample = startSample;
 
-    const bool isMp3 = beatState.file.getFileExtension().equalsIgnoreCase(".mp3");
-    if (beatState.wasTruncated && !isMp3)
+    if (beatState.wasTruncated)
     {
-        beatState.statusMessage = "Cannot trim PCM file longer than 20 minutes in-place.";
+        beatState.statusMessage = "Cannot trim file longer than 20 minutes.";
         return;
     }
 
@@ -245,26 +246,40 @@ void LindoneSnapkeyProcessor::trimCurrentFileInPlace(int customStartSample)
     {
         beatState.isTrimmed = true;
         beatState.lastTrimmedMs = res.trimmedMs;
+        beatState.outputFile = res.outputFile.existsAsFile() ? res.outputFile : beatState.file;
+        beatState.outputIsCacheWav = res.convertedToWav;
         beatState.statusMessage = res.message;
     }
     else if (beatState.isTrimmed)
     {
-        // Re-trimming to 0 samples restores the untouched original on disk
-        juce::String err;
-        if (snapkey::AudioTrimmer::restoreOriginalInPlace(beatState.file, beatState.originalBytes, err))
+        if (beatState.outputIsCacheWav)
         {
             beatState.isTrimmed = false;
             beatState.lastTrimmedMs = 0.0;
-            beatState.statusMessage = "Trim set to 0 ms - restored original file.";
+            beatState.outputFile = beatState.file;
+            beatState.outputIsCacheWav = false;
+            beatState.statusMessage = "Trim set to 0 ms - using original file.";
         }
         else
         {
-            beatState.statusMessage = err;
+            juce::String err;
+            if (snapkey::AudioTrimmer::restoreOriginalInPlace(beatState.file, beatState.originalBytes, err))
+            {
+                beatState.isTrimmed = false;
+                beatState.lastTrimmedMs = 0.0;
+                beatState.outputFile = beatState.file;
+                beatState.statusMessage = "Trim set to 0 ms - restored original file.";
+            }
+            else
+            {
+                beatState.statusMessage = err;
+            }
         }
     }
     else
     {
         beatState.lastTrimmedMs = 0.0;
+        beatState.outputFile = beatState.file;
         beatState.statusMessage = res.message;
     }
 }
@@ -275,11 +290,23 @@ void LindoneSnapkeyProcessor::restoreOriginalFile()
     if (!beatState.hasFile)
         return;
 
+    if (beatState.outputIsCacheWav)
+    {
+        beatState.isTrimmed = false;
+        beatState.lastTrimmedMs = 0.0;
+        beatState.currentTrimSample = 0;
+        beatState.outputFile = beatState.file;
+        beatState.outputIsCacheWav = false;
+        beatState.statusMessage = "Restored original untouched file.";
+        return;
+    }
+
     juce::String err;
     if (snapkey::AudioTrimmer::restoreOriginalInPlace(beatState.file, beatState.originalBytes, err))
     {
         beatState.isTrimmed = false;
         beatState.lastTrimmedMs = 0.0;
+        beatState.outputFile = beatState.file;
         beatState.statusMessage = "Restored original untouched file.";
     }
     else

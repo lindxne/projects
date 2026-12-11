@@ -152,7 +152,7 @@ LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
     // Threshold slider
     thresholdSlider.setSliderStyle(juce::Slider::LinearHorizontal);
     thresholdSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 54, 24);
-    thresholdSlider.setRange(-60.0, -12.0, 1.0);
+    thresholdSlider.setRange(-50.0, -6.0, 1.0);
     thresholdSlider.setValue(processor.getThresholdDb(), juce::dontSendNotification);
     thresholdSlider.setTextValueSuffix(" dB");
     thresholdSlider.setColour(juce::Slider::textBoxTextColourId, juce::Colour(0xFFF6F8FB));
@@ -202,7 +202,7 @@ LindoneSnapkeyEditor::LindoneSnapkeyEditor(LindoneSnapkeyProcessor& p)
     dragToDawHandle.getFileToDrag = [this]() -> juce::File
     {
         const juce::ScopedLock sl(processor.getStateLock());
-        return processor.getBeatState().file;
+        return processor.getBeatState().getFileForDawDrag();
     };
     addAndMakeVisible(dragToDawHandle);
 
