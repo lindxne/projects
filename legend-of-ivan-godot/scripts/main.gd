@@ -8,6 +8,12 @@ const INTERIOR_DOOR := Vector2(192, 228)
 const EXTERIOR_SPAWN := Vector2(2520, 2045)
 const INTERIOR_SPAWN := Vector2(192, 207)
 const DUMMY_POSITION := Vector2(3030, 2160)
+const MICROPHONE_PICKUP_POSITION := Vector2(2740, 2140)
+const PICKUP_DISTANCE := 26.0
+const PICKUP_PRESENTATION_TIME := 1.4
+const EXTERIOR_ZOOM_MIN := 0.75
+const EXTERIOR_ZOOM_MAX := 1.5
+const EXTERIOR_ZOOM_STEP := 0.1
 const EXTERIOR_TEXTURE := preload("res://assets/mira-exterior.png")
 const INTERIOR_TEXTURE := preload("res://assets/mira-interior.png")
 
@@ -22,6 +28,10 @@ var player: CharacterBody2D
 var fade_amount := 0.0
 var transitioning := false
 var help_left := 5.0
+var exterior_zoom := 1.0
+var microphone_collected := false
+var pickup_presenting := false
+var pickup_title := ""
 
 func _ready() -> void:
 	player = $Player
@@ -37,10 +47,31 @@ func _process(delta: float) -> void:
 	dummy_flash = maxf(dummy_flash - delta, 0.0)
 	help_left = maxf(help_left - delta, 0.0)
 	nearby_door = _is_near_active_door()
+	if not inside and not microphone_collected and not pickup_presenting:
+		if player.position.distance_to(MICROPHONE_PICKUP_POSITION) < PICKUP_DISTANCE:
+			_collect_microphone()
 
-	if Input.is_action_just_pressed("interact") and nearby_door and not transitioning:
+	var move_input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if nearby_door and not transitioning and _is_moving_through_door(move_input):
 		_transition_location(not inside)
 
+	queue_redraw()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if inside or transitioning or not (event is InputEventMouseButton):
+		return
+	var mouse_event := event as InputEventMouseButton
+	if not mouse_event.ctrl_pressed or not mouse_event.pressed:
+		return
+	if mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		exterior_zoom = minf(exterior_zoom + EXTERIOR_ZOOM_STEP, EXTERIOR_ZOOM_MAX)
+	elif mouse_event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		exterior_zoom = maxf(exterior_zoom - EXTERIOR_ZOOM_STEP, EXTERIOR_ZOOM_MIN)
+	else:
+		return
+	var camera: Camera2D = player.get_node("Camera2D")
+	camera.zoom = Vector2.ONE * exterior_zoom
+	get_viewport().set_input_as_handled()
 	queue_redraw()
 
 func _draw() -> void:
@@ -49,12 +80,25 @@ func _draw() -> void:
 	draw_texture_rect(texture, Rect2(Vector2.ZERO, size), false)
 	if not inside:
 		_draw_training_dummy()
+		_draw_microphone_pickup()
 	_draw_ui()
 	if fade_amount > 0.0:
 		var camera: Camera2D = player.get_node("Camera2D")
-		var view_size := INTERIOR_SIZE if inside else VIEWPORT_SIZE
+		var view_size := VIEWPORT_SIZE / camera.zoom.x
 		var camera_pos := camera.get_screen_center_position() - view_size * 0.5
 		draw_rect(Rect2(camera_pos, view_size), Color(0.04, 0.035, 0.06, fade_amount))
+
+func _draw_microphone_pickup() -> void:
+	if microphone_collected:
+		return
+	draw_set_transform(MICROPHONE_PICKUP_POSITION)
+	draw_ellipse(Vector2(0, 7), Vector2(9, 3), Color(0.05, 0.07, 0.08, 0.35))
+	draw_line(Vector2(-5, 5), Vector2(5, -5), Color("#4c5260"), 5.0)
+	draw_circle(Vector2(8, -8), 7.0, Color("#252238"))
+	draw_circle(Vector2(6, -10), 2.0, Color("#80b8c2"))
+	draw_line(Vector2(-14, -10), Vector2(-10, -10), Color("#f7d66d"), 2.0)
+	draw_line(Vector2(10, -18), Vector2(10, -14), Color("#f7d66d"), 2.0)
+	draw_set_transform(Vector2.ZERO)
 
 func _draw_training_dummy() -> void:
 	if dummy_health <= 0:
@@ -72,25 +116,24 @@ func _draw_training_dummy() -> void:
 
 func _draw_ui() -> void:
 	var camera: Camera2D = player.get_node("Camera2D")
-	var view_size := INTERIOR_SIZE if inside else VIEWPORT_SIZE
+	var view_size := VIEWPORT_SIZE / camera.zoom.x
 	var camera_pos := camera.get_screen_center_position() - view_size * 0.5
 	if help_left > 0.0:
-		var panel := Rect2(camera_pos + Vector2(8, 8), Vector2(212, 32))
+		var panel := Rect2(camera_pos + Vector2(8, 8), Vector2(270, 32))
 		draw_rect(panel, Color(0.04, 0.055, 0.06, 0.88))
 		draw_rect(Rect2(panel.position, Vector2(3, panel.size.y)), Color("#d3a94f"))
-		draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 13), "WASD / стрелки: идти    J: микрофон", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#fff8dc"))
-		draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 26), "E / Enter: войти или выйти", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#bde0c4"))
-
-	if nearby_door:
-		var key_panel := Rect2(camera_pos + view_size - Vector2(38, 32), Vector2(24, 22))
-		draw_rect(key_panel, Color(0.04, 0.055, 0.06, 0.92))
-		draw_rect(key_panel, Color("#d3a94f"), false, 1.0)
-		draw_string(ThemeDB.fallback_font, key_panel.position + Vector2(8, 15), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffe28a"))
+		draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 13), "WASD / стрелки: идти    J: микрофон    Ctrl + колесо: масштаб", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#fff8dc"))
+		draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 26), "Вход: идти прямо в дверь", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#bde0c4"))
 
 	if message_left > 0.0:
 		var m := camera_pos + Vector2(view_size.x * 0.5 - 66, 55)
 		draw_rect(Rect2(m - Vector2(8, 13), Vector2(210, 21)), Color(0.04, 0.055, 0.06, 0.92))
 		draw_string(ThemeDB.fallback_font, m, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffe28a"))
+	if pickup_presenting:
+		var title_position := camera_pos + Vector2(view_size.x * 0.5 - 92, view_size.y * 0.72)
+		draw_rect(Rect2(title_position - Vector2(10, 16), Vector2(184, 28)), Color(0.04, 0.055, 0.06, 0.94))
+		draw_rect(Rect2(title_position - Vector2(10, 16), Vector2(184, 28)), Color("#d3a94f"), false, 1.0)
+		draw_string(ThemeDB.fallback_font, title_position, pickup_title, HORIZONTAL_ALIGNMENT_CENTER, 164, 11, Color("#ffe28a"))
 
 func _build_exterior_collision() -> void:
 	_clear_solids()
@@ -145,6 +188,24 @@ func _is_near_active_door() -> bool:
 	var door_position := INTERIOR_DOOR if inside else EXTERIOR_DOOR
 	return player.position.distance_to(door_position) < 30.0
 
+func _is_moving_through_door(move_input: Vector2) -> bool:
+	return move_input.y > 0.5 if inside else move_input.y < -0.5
+
+func _collect_microphone() -> void:
+	microphone_collected = true
+	pickup_presenting = true
+	pickup_title = "Микрофон «Эхо-58»"
+	player.controls_enabled = false
+	player.present_item("microphone")
+	queue_redraw()
+	await get_tree().create_timer(PICKUP_PRESENTATION_TIME).timeout
+	player.clear_presented_item()
+	player.controls_enabled = true
+	pickup_presenting = false
+	message = "Новый микрофон добавлен"
+	message_left = 1.5
+	queue_redraw()
+
 func _transition_location(target_inside: bool) -> void:
 	transitioning = true
 	player.controls_enabled = false
@@ -171,7 +232,7 @@ func _apply_location(target_inside: bool) -> void:
 	else:
 		_build_exterior_collision()
 		player.position = EXTERIOR_SPAWN
-		camera.zoom = Vector2.ONE
+		camera.zoom = Vector2.ONE * exterior_zoom
 		_set_camera_limits(EXTERIOR_SIZE)
 	queue_redraw()
 
@@ -221,5 +282,11 @@ func _run_smoke() -> void:
 		get_tree().quit(1)
 		return
 
-	print("SMOKE PASS: interior transition and microphone combat")
+	await _collect_microphone()
+	if not microphone_collected or pickup_presenting or not player.controls_enabled:
+		push_error("Smoke failed: important item pickup")
+		get_tree().quit(1)
+		return
+
+	print("SMOKE PASS: automatic doors, microphone pickup, and combat")
 	get_tree().quit(0)

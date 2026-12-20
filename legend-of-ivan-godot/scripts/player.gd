@@ -8,6 +8,7 @@ const ATTACK_TIME := 0.22
 var facing := Vector2.DOWN
 var attack_left := 0.0
 var controls_enabled := true
+var presented_item := ""
 @onready var sprite: Sprite2D = $Sprite2D
 
 func _ready() -> void:
@@ -42,11 +43,31 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	_draw_ellipse(Vector2(0, 14), Vector2(7, 3), Color(0.08, 0.1, 0.11, 0.35))
+	if not presented_item.is_empty():
+		_draw_pickup_presentation()
 	if attack_left > 0.0:
 		var side := Vector2(-facing.y, facing.x)
 		var start := facing * 10.0 - side * 8.0
 		var finish := facing * 20.0 + side * 8.0
 		draw_arc(Vector2.ZERO, 21.0, start.angle(), finish.angle(), 7, Color("#f7d66d"), 3.0)
+
+func present_item(item_kind: String) -> void:
+	presented_item = item_kind
+	queue_redraw()
+
+func clear_presented_item() -> void:
+	presented_item = ""
+	queue_redraw()
+
+func _draw_pickup_presentation() -> void:
+	draw_line(Vector2(-4, -3), Vector2(-8, -17), Color("#d99a66"), 4.0)
+	draw_line(Vector2(4, -3), Vector2(8, -17), Color("#d99a66"), 4.0)
+	if presented_item == "microphone":
+		draw_line(Vector2(0, -21), Vector2(0, -34), Color("#4c5260"), 4.0)
+		draw_circle(Vector2(0, -38), 6.0, Color("#252238"))
+		draw_circle(Vector2(-2, -40), 2.0, Color("#80b8c2"))
+		draw_line(Vector2(-13, -34), Vector2(-9, -34), Color("#f7d66d"), 2.0)
+		draw_line(Vector2(9, -34), Vector2(13, -34), Color("#f7d66d"), 2.0)
 
 func _update_sprite(moving: bool) -> void:
 	var pair := 0
