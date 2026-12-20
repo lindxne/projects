@@ -175,8 +175,7 @@ func _build_exterior_collision() -> void:
 func _build_interior_collision() -> void:
 	_clear_solids()
 	_add_solid(Rect2(0, 0, INTERIOR_SIZE.x, 20), "WallNorth")
-	_add_solid(Rect2(0, 360, 296, 20), "WallSouthLeft")
-	_add_solid(Rect2(324, 360, 296, 20), "WallSouthRight")
+	_add_solid(Rect2(0, 360, INTERIOR_SIZE.x, 20), "WallSouth")
 	_add_solid(Rect2(0, 0, 20, INTERIOR_SIZE.y), "WallWest")
 	_add_solid(Rect2(600, 0, 20, INTERIOR_SIZE.y), "WallEast")
 	_add_solid(Rect2(55, 55, 180, 88), "RugTable")
