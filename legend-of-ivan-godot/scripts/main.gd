@@ -488,6 +488,24 @@ func _run_smoke() -> void:
 		push_error("Smoke failed: Mira 17 screen has unexpected dimensions")
 		get_tree().quit(1)
 		return
+	var canopy := MIRA17_CANOPY_TEXTURE.get_image()
+	var crown_probes := [
+		Vector2i(87, 55), Vector2i(172, 97), Vector2i(455, 98), Vector2i(137, 204),
+		Vector2i(85, 270), Vector2i(466, 196), Vector2i(422, 275),
+	]
+	var lawn_probes := [
+		Vector2i(112, 56), Vector2i(161, 97), Vector2i(430, 100), Vector2i(159, 186),
+		Vector2i(55, 272), Vector2i(426, 198), Vector2i(383, 277),
+	]
+	var trunk_probes := [
+		Vector2i(88, 89), Vector2i(188, 127), Vector2i(457, 133), Vector2i(138, 228),
+		Vector2i(90, 307), Vector2i(457, 228), Vector2i(420, 310),
+	]
+	for i in range(crown_probes.size()):
+		if canopy.get_pixelv(crown_probes[i]).a != 1.0 or canopy.get_pixelv(lawn_probes[i]).a != 0.0 or canopy.get_pixelv(trunk_probes[i]).a != 0.0:
+			push_error("Smoke failed: canopy %d does not match the visible crown" % (i + 1))
+			get_tree().quit(1)
+			return
 	if mira17_screen_origin + MIRA17_DOOR_IN_SCREEN != exterior_door:
 		push_error("Smoke failed: Mira 17 screen door is not aligned to map geometry")
 		get_tree().quit(1)
