@@ -27,6 +27,7 @@ godot --path .
 ## Экспорт Windows
 
 ```bash
+mkdir -p build/windows
 godot --headless --path . --export-release "Windows Desktop" build/windows/LegendOfIvan.exe
 ```
 
