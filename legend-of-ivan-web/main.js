@@ -121,7 +121,8 @@ class Village extends Phaser.Scene {
     if (!this.gotMic || this.dialog || now < this.cooldown) return
     this.cooldown = now + 290
     this.swingEnds = now + 165
-    if (!this.defeated && inStrikeRange(this.hero, this.slime, this.facing)) {
+    this.swingFacing = this.facing
+    if (!this.defeated && inStrikeRange(this.hero, this.slime, this.swingFacing)) {
       this.slime.hit = now
       this.slime.hp--
       if (this.slime.hp === 0) {
@@ -168,7 +169,6 @@ class Village extends Phaser.Scene {
     const talk = JustDown(k.talk), enter = JustDown(k.enter)
     const strike = JustDown(k.attack), space = JustDown(k.space)
     if (talk || enter) this.interact()
-    if (strike || space) this.attack()
     if (JustDown(k.escape)) this.closeDialog()
 
     let x = Number(k.d.isDown || k.right.isDown) - Number(k.a.isDown || k.left.isDown) + joystick.x
@@ -185,6 +185,7 @@ class Village extends Phaser.Scene {
       hero.anims.stop()
       hero.setFrame(facingFrames[this.facing])
     }
+    if (strike || space) this.attack()
     hero.setDepth(hero.y)
     this.shadow.setPosition(hero.x, hero.y + 1).setDepth(hero.y - 1)
 
@@ -201,7 +202,7 @@ class Village extends Phaser.Scene {
     this.updateSlime(t, dt)
     this.slash.clear()
     if (t < this.swingEnds) {
-      const a = facingAngles[this.facing]
+      const a = facingAngles[this.swingFacing]
       this.slash.lineStyle(3, 0xffe7a7, (this.swingEnds - t) / 165).beginPath()
       this.slash.arc(hero.x, hero.y - 5, 21, a - .85, a + .85).strokePath()
       this.slash.fillStyle(0xf2d28d).fillCircle(hero.x + Math.cos(a) * 14, hero.y - 5 + Math.sin(a) * 14, 3)
