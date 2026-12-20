@@ -208,7 +208,7 @@ class Village extends Phaser.Scene {
 }
 
 new Phaser.Game({
-  type: Phaser.WEBGL,
+  type: Phaser.AUTO,
   width: 480,
   height: 270,
   parent: 'game',
