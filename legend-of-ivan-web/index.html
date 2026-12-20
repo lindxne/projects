@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111d18">
+  <title>Легенда об Иване — Хатежино</title>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead"><span><i>✦</i> ИГРОВАЯ ХРОНИКА</span><span>ГЛАВА 01 <b>·</b> ХАТЕЖИНО</span></header>
+    <main aria-label="Легенда об Иване">
+      <div id="game"></div>
+      <div class="heading"><span>БЕЛАРУСЬ, МИНСКИЙ РАЙОН</span><h1>Легенда об Иване</h1><p>Хатежино <b>·</b> Следы на опушке</p></div>
+      <div class="objective"><b>✦</b><div><span>ТЕКУЩАЯ ЦЕЛЬ</span><strong id="goal" role="status">Поговори со стариком у сельсовета</strong></div></div>
+      <div id="dialog" class="dialog" hidden role="status"><span id="speaker"></span><p id="line"></p><small id="advance">E · дальше</small></div>
+      <div id="prompt" class="prompt" hidden></div>
+      <div id="stick" aria-label="Джойстик"><i></i></div>
+      <div class="touch-actions"><button id="attack" type="button" aria-label="Удар">✷</button><button id="interact" type="button" aria-label="Взаимодействие">···</button></div>
+    </main>
+    <footer><span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> ходьба <kbd>E</kbd> разговор <kbd>J</kbd> удар</span><span>ПО МОТИВАМ РЕАЛЬНОГО ХАТЕЖИНО</span></footer>
+  </div>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
