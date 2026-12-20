@@ -45,42 +45,69 @@ def line(draw: ImageDraw.ImageDraw, points, fill, width):
     )
 
 
-def building(draw: ImageDraw.ImageDraw, box, door_x=None, levels=3):
-    x0, y0, x1, y1 = [int(v * SCALE) for v in box]
-    shadow = 8 * SCALE
+def building(draw: ImageDraw.ImageDraw, box, door_x=None, levels=3, footprint_scale=SCALE, anchor=None):
+    if anchor is None:
+        x0, y0, x1, y1 = [int(v * SCALE) for v in box]
+    else:
+        ax, ay = anchor
+        x0 = int(ax * SCALE + (box[0] - ax) * footprint_scale)
+        y0 = int(ay * SCALE + (box[1] - ay) * footprint_scale)
+        x1 = int(ax * SCALE + (box[2] - ax) * footprint_scale)
+        y1 = int(ay * SCALE + (box[3] - ay) * footprint_scale)
+    shadow = 8
     draw.rectangle((x0 + shadow, y0 + shadow, x1 + shadow, y1 + shadow), fill="#355f3d")
-    draw.rectangle((x0, y0, x1, y1), fill=WALL_DARK, outline=INK, width=3 * SCALE)
-    roof_h = min(34 * SCALE, max(18 * SCALE, (y1 - y0) // 3))
-    draw.rectangle((x0, y0, x1, y0 + roof_h), fill=ROOF, outline=INK, width=3 * SCALE)
-    for y in range(y0 + 6 * SCALE, y0 + roof_h, 8 * SCALE):
-        draw.line((x0 + 4 * SCALE, y, x1 - 4 * SCALE, y), fill=ROOF_DARK, width=2 * SCALE)
-    draw.line(
-        (x0 + 4 * SCALE, y0 + 4 * SCALE, x1 - 4 * SCALE, y0 + 4 * SCALE),
+    front_h = 24 if levels >= 3 else 18
+    roof_bottom = y1 - front_h
+
+    # Most of the footprint is the roof seen from above. Only a narrow front
+    # wall is visible at the lower eave, keeping the camera genuinely top-down.
+    draw.rectangle((x0, roof_bottom - 2, x1, y1), fill=WALL_DARK, outline=INK, width=2)
+    draw.rectangle((x0, y0, x1, roof_bottom), fill=ROOF_DARK, outline=INK, width=2)
+    ridge_y = y0 + (roof_bottom - y0) // 2
+    draw.polygon(
+        [(x0 + 4, y0 + 4), (x1 - 4, y0 + 4), (x1 - 9, ridge_y), (x0 + 9, ridge_y)],
         fill=ROOF_LIGHT,
-        width=2 * SCALE,
     )
-    wall_top = y0 + roof_h + 3 * SCALE
-    window_y = wall_top + 7 * SCALE
-    step = 26 * SCALE
-    for x in range(x0 + 12 * SCALE, x1 - 10 * SCALE, step):
+    draw.polygon(
+        [(x0 + 9, ridge_y), (x1 - 9, ridge_y), (x1 - 4, roof_bottom - 4), (x0 + 4, roof_bottom - 4)],
+        fill=ROOF,
+    )
+    draw.line((x0 + 8, ridge_y, x1 - 8, ridge_y), fill=INK, width=2)
+    draw.line((x0 + 4, roof_bottom - 4, x1 - 4, roof_bottom - 4), fill="#5f2d35", width=3)
+    for x in range(x0 + 18, x1 - 12, 28):
+        draw.line((x, y0 + 7, x - 3, ridge_y - 3), fill="#c55b3f", width=1)
+        draw.line((x - 3, ridge_y + 3, x, roof_bottom - 7), fill=ROOF_DARK, width=1)
+
+    if levels >= 3 and x1 - x0 > 150:
+        for x in range(x0 + 56, x1 - 30, 96):
+            draw.rectangle((x + 3, ridge_y - 15, x + 18, ridge_y - 5), fill="#3d4451")
+            draw.rectangle((x, ridge_y - 18, x + 15, ridge_y - 8), fill="#768b91", outline=INK, width=2)
+            draw.line((x + 3, ridge_y - 15, x + 12, ridge_y - 15), fill="#c7d9d6", width=1)
+        chimney_x = x0 + (x1 - x0) // 3
+        draw.rectangle((chimney_x + 4, ridge_y - 35, chimney_x + 20, ridge_y - 14), fill="#422c35")
+        draw.rectangle((chimney_x, ridge_y - 39, chimney_x + 16, ridge_y - 18), fill="#9a5a45", outline=INK, width=2)
+        draw.line((chimney_x + 3, ridge_y - 35, chimney_x + 13, ridge_y - 35), fill="#cf7b55", width=2)
+
+    window_y = roof_bottom + 7
+    step = 25
+    for x in range(x0 + 12, x1 - 10, step):
         draw.rectangle(
-            (x, window_y, x + 10 * SCALE, window_y + 8 * SCALE),
+            (x, window_y, x + 9, window_y + 8),
             fill=WINDOW,
             outline=INK,
-            width=SCALE,
+            width=1,
         )
-        draw.line((x + SCALE, window_y + 2 * SCALE, x + 9 * SCALE, window_y + 2 * SCALE), fill="#d7eff0", width=SCALE)
-    if levels >= 5 and window_y + 16 * SCALE < y1 - 12 * SCALE:
-        for x in range(x0 + 12 * SCALE, x1 - 10 * SCALE, step):
-            y = window_y + 16 * SCALE
-            draw.rectangle((x, y, x + 10 * SCALE, y + 8 * SCALE), fill=WINDOW, outline=INK, width=SCALE)
+        draw.line((x + 1, window_y + 2, x + 8, window_y + 2), fill="#d7eff0", width=1)
     if door_x is not None:
-        dx = int(door_x * SCALE)
-        door_w = 18 * SCALE
-        door_h = 26 * SCALE
-        draw.rectangle((dx - door_w // 2, y1 - door_h, dx + door_w // 2, y1 + 2 * SCALE), fill=WOOD_DARK, outline=INK, width=2 * SCALE)
-        draw.rectangle((dx - 5 * SCALE, y1 - 20 * SCALE, dx + 5 * SCALE, y1 - 7 * SCALE), fill="#6f9ca8")
-        draw.rectangle((dx - 14 * SCALE, y1 + 2 * SCALE, dx + 14 * SCALE, y1 + 7 * SCALE), fill=PATH_DARK)
+        if anchor is None:
+            dx = int(door_x * SCALE)
+        else:
+            dx = int(anchor[0] * SCALE + (door_x - anchor[0]) * footprint_scale)
+        door_w = 18
+        door_h = 22
+        draw.rectangle((dx - door_w // 2, y1 - door_h, dx + door_w // 2, y1 + 2), fill=WOOD_DARK, outline=INK, width=2)
+        draw.rectangle((dx - 5, y1 - 17, dx + 5, y1 - 6), fill="#6f9ca8")
+        draw.rectangle((dx - 15, y1 + 2, dx + 15, y1 + 7), fill=PATH_DARK)
 
 
 def make_exterior():
@@ -133,8 +160,8 @@ def make_exterior():
     # Saved Mira 17A and Mira 17 proportions, rendered as large pixel-art footprints.
     building(draw, (480, 335, 654, 535), levels=5)
     building(draw, (480, 335, 760, 390), levels=5)
-    building(draw, (730, 450, 908, 662), door_x=840, levels=3)
-    building(draw, (730, 600, 928, 662), door_x=840, levels=3)
+    building(draw, (730, 450, 908, 662), door_x=840, levels=3, footprint_scale=2, anchor=(840, 662))
+    building(draw, (730, 600, 928, 662), door_x=840, levels=3, footprint_scale=2, anchor=(840, 662))
     building(draw, (815, 335, 935, 383), levels=3)
     building(draw, (955, 445, 1073, 493), levels=3)
     building(draw, (1138, 360, 1202, 530), levels=3)
@@ -154,12 +181,20 @@ def make_exterior():
     for _ in range(135):
         x = rng.randrange(35 * SCALE, EXTERIOR_SIZE[0] - 35 * SCALE)
         y = rng.randrange(30 * SCALE, EXTERIOR_SIZE[1] - 30 * SCALE)
-        if rng.random() < 0.55 and 260 * SCALE < x < 1260 * SCALE and 250 * SCALE < y < 760 * SCALE:
+        if 260 * SCALE < x < 1260 * SCALE and 250 * SCALE < y < 760 * SCALE:
             continue
-        r = rng.choice((10, 12, 14)) * SCALE
-        draw.rectangle((x - 2 * SCALE, y, x + 2 * SCALE, y + 13 * SCALE), fill=WOOD_DARK)
-        draw.ellipse((x - r, y - r, x + r, y + r), fill=GRASS_DARK, outline=INK, width=2 * SCALE)
+        r = rng.choice((24, 28, 32))
+        draw.rectangle((x - 4, y, x + 4, y + 22), fill=WOOD_DARK)
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=GRASS_DARK, outline=INK, width=3)
         draw.rectangle((x - r // 2, y - r // 2, x + r // 3, y), fill=GRASS_LIGHT)
+
+    for tx, ty in [(748, 676), (932, 676), (748, 720), (932, 720)]:
+        x = tx * SCALE
+        y = ty * SCALE
+        r = 28
+        draw.rectangle((x - 4, y, x + 4, y + 22), fill=WOOD_DARK)
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=GRASS_DARK, outline=INK, width=3)
+        draw.rectangle((x - 14, y - 14, x + 9, y), fill=GRASS_LIGHT)
 
     # Water at the south-east edge hints at the larger connected overworld.
     water = [(890, 940), (1110, 915), (1280, 930), (1536, 900), (1536, 1024), (880, 1024)]

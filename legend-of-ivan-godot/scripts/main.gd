@@ -1,6 +1,6 @@
 extends Node2D
 
-const VIEWPORT_SIZE := Vector2(384, 256)
+const VIEWPORT_SIZE := Vector2(768, 512)
 const EXTERIOR_SIZE := Vector2(4608, 3072)
 const INTERIOR_SIZE := Vector2(384, 256)
 const EXTERIOR_DOOR := Vector2(2520, 1980)
@@ -52,8 +52,9 @@ func _draw() -> void:
 	_draw_ui()
 	if fade_amount > 0.0:
 		var camera: Camera2D = player.get_node("Camera2D")
-		var camera_pos := camera.get_screen_center_position() - VIEWPORT_SIZE * 0.5
-		draw_rect(Rect2(camera_pos, VIEWPORT_SIZE), Color(0.04, 0.035, 0.06, fade_amount))
+		var view_size := INTERIOR_SIZE if inside else VIEWPORT_SIZE
+		var camera_pos := camera.get_screen_center_position() - view_size * 0.5
+		draw_rect(Rect2(camera_pos, view_size), Color(0.04, 0.035, 0.06, fade_amount))
 
 func _draw_training_dummy() -> void:
 	if dummy_health <= 0:
@@ -71,7 +72,8 @@ func _draw_training_dummy() -> void:
 
 func _draw_ui() -> void:
 	var camera: Camera2D = player.get_node("Camera2D")
-	var camera_pos := camera.get_screen_center_position() - VIEWPORT_SIZE * 0.5
+	var view_size := INTERIOR_SIZE if inside else VIEWPORT_SIZE
+	var camera_pos := camera.get_screen_center_position() - view_size * 0.5
 	if help_left > 0.0:
 		var panel := Rect2(camera_pos + Vector2(8, 8), Vector2(212, 32))
 		draw_rect(panel, Color(0.04, 0.055, 0.06, 0.88))
@@ -80,13 +82,13 @@ func _draw_ui() -> void:
 		draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 26), "E / Enter: войти или выйти", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#bde0c4"))
 
 	if nearby_door:
-		var key_panel := Rect2(camera_pos + Vector2(346, 224), Vector2(24, 22))
+		var key_panel := Rect2(camera_pos + view_size - Vector2(38, 32), Vector2(24, 22))
 		draw_rect(key_panel, Color(0.04, 0.055, 0.06, 0.92))
 		draw_rect(key_panel, Color("#d3a94f"), false, 1.0)
 		draw_string(ThemeDB.fallback_font, key_panel.position + Vector2(8, 15), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffe28a"))
 
 	if message_left > 0.0:
-		var m := camera_pos + Vector2(126, 55)
+		var m := camera_pos + Vector2(view_size.x * 0.5 - 66, 55)
 		draw_rect(Rect2(m - Vector2(8, 13), Vector2(210, 21)), Color(0.04, 0.055, 0.06, 0.92))
 		draw_string(ThemeDB.fallback_font, m, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffe28a"))
 
@@ -94,9 +96,8 @@ func _build_exterior_collision() -> void:
 	_clear_solids()
 	_add_solid(Rect2(1440, 1005, 840, 165), "Mira17ATop")
 	_add_solid(Rect2(1440, 1005, 522, 600), "Mira17ASide")
-	_add_solid(Rect2(2190, 1350, 534, 450), "Mira17Upper")
-	_add_solid(Rect2(2535, 1350, 189, 636), "Mira17Side")
-	_add_solid(Rect2(2190, 1800, 594, 186), "Mira17Bottom")
+	_add_solid(Rect2(2300, 1562, 356, 424), "Mira17Upper")
+	_add_solid(Rect2(2300, 1862, 396, 124), "Mira17Bottom")
 	_add_solid(Rect2(2445, 1005, 360, 144), "NorthApartment")
 	_add_solid(Rect2(2865, 1335, 354, 144), "EastApartment")
 	_add_solid(Rect2(3414, 1080, 192, 510), "EastTower")
@@ -159,15 +160,18 @@ func _transition_location(target_inside: bool) -> void:
 
 func _apply_location(target_inside: bool) -> void:
 	inside = target_inside
+	var camera: Camera2D = player.get_node("Camera2D")
 	if inside:
 		_build_interior_collision()
 		player.position = INTERIOR_SPAWN
+		camera.zoom = Vector2(2.0, 2.0)
 		_set_camera_limits(INTERIOR_SIZE)
 		message = "Мира, 17"
 		message_left = 1.5
 	else:
 		_build_exterior_collision()
 		player.position = EXTERIOR_SPAWN
+		camera.zoom = Vector2.ONE
 		_set_camera_limits(EXTERIOR_SIZE)
 	queue_redraw()
 
