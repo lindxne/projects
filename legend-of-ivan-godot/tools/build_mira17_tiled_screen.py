@@ -7,8 +7,7 @@ import subprocess
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,66 +15,46 @@ SOURCE = ROOT / "art-source" / "mira17-original-wide-concept.png"
 ATLAS = ROOT / "assets" / "mira17-approved-tiles.png"
 OUTPUT = ROOT / "assets" / "mira17-tiled-screen.png"
 MAP = ROOT / "maps" / "mira17-screen.tmx"
+CANOPIES = ROOT / "assets" / "mira17-canopies.png"
+CANOPY_RECTS = [
+    (60, 30, 58, 55), (160, 70, 58, 55), (430, 72, 56, 53),
+    (106, 172, 60, 56), (52, 250, 72, 63), (424, 172, 66, 58),
+    (386, 254, 70, 64),
+]
 TILED = Path("/home/ubuntu/tools/tiled/Tiled-1.12.2.AppImage")
 
 TILE = 16
-NATIVE_SIZE = (512, 256)
-MAP_SIZE = (816, 432)
+NATIVE_SIZE = (512, 384)
+MAP_SIZE = (512, 384)
 MAP_TILES = (MAP_SIZE[0] // TILE, MAP_SIZE[1] // TILE)
-DOOR = (346, 219)
+DOOR = (344, 73)
 ATLAS_COLUMNS = 16
 
 
 def clean_source() -> Image.Image:
     source = Image.open(SOURCE).convert("RGB")
     native = source.resize(NATIVE_SIZE, Image.Resampling.NEAREST)
-    clean = native.quantize(
-        colors=64,
-        method=Image.Quantize.MEDIANCUT,
-        dither=Image.Dither.NONE,
-    ).convert("RGB")
-    pixels = np.array(clean).astype(float)
-    source = pixels[162:199, 282:304].copy()
-    target = pixels[162:199, 258:280].copy()
-    for y in range(source.shape[0]):
-        for x in range(source.shape[1]):
-            edge_distance = min(
-                x,
-                y,
-                source.shape[1] - 1 - x,
-                source.shape[0] - 1 - y,
-            )
-            amount = min(1.0, (edge_distance + 1) / 4.0)
-            target[y, x] = source[y, x] * amount + target[y, x] * (1.0 - amount)
-    pixels[162:199, 258:280] = target
-    repaired = Image.fromarray(np.uint8(np.clip(pixels, 0, 255)))
-    return repaired.quantize(
+    return native.quantize(
         colors=64,
         method=Image.Quantize.MEDIANCUT,
         dither=Image.Dither.NONE,
     ).convert("RGBA")
 
 
-def extend_for_camera(native: Image.Image) -> Image.Image:
-    base = Image.new("RGBA", (528, 304))
-    base.alpha_composite(native, (16, 16))
-    base.alpha_composite(native.crop((0, 0, 16, 256)), (0, 16))
-    base.alpha_composite(native.crop((0, 0, 512, 16)), (16, 0))
-    base.alpha_composite(native.crop((0, 0, 16, 16)), (0, 0))
-    bottom = native.crop((0, 240, 512, 256))
-    base.alpha_composite(bottom, (16, 272))
-    base.alpha_composite(bottom, (16, 288))
-    left_bottom = native.crop((0, 240, 16, 256))
-    base.alpha_composite(left_bottom, (0, 272))
-    base.alpha_composite(left_bottom, (0, 288))
+def write_canopies(screen: Image.Image) -> None:
+    mask = Image.new("L", screen.size, 0)
+    draw = ImageDraw.Draw(mask)
+    for x, y, w, h in CANOPY_RECTS:
+        draw.ellipse((x + 2, y, x + w - 3, y + h - 6), fill=255)
+    canopies = Image.new("RGBA", screen.size)
+    canopies.paste(screen, (0, 0), mask)
+    canopies.save(CANOPIES)
 
+
+def extend_for_camera(native: Image.Image) -> Image.Image:
     canvas = Image.new("RGBA", (528, MAP_SIZE[1]))
-    canvas.alpha_composite(base, (0, 64))
-    top_strip = base.crop((0, 0, 528, 16))
-    for y in range(0, 64, 16):
-        canvas.alpha_composite(top_strip, (0, y))
-    lower = base.crop((0, 240, 528, 304))
-    canvas.alpha_composite(lower.transpose(Image.Transpose.FLIP_TOP_BOTTOM), (0, 368))
+    canvas.alpha_composite(native, (16, 0))
+    canvas.alpha_composite(native.crop((0, 0, 16, 576)), (0, 0))
 
     extended = Image.new("RGBA", MAP_SIZE)
     extended.alpha_composite(canvas, (0, 0))
@@ -139,7 +118,7 @@ def write_map(atlas: Image.Image, gids: list[int]) -> None:
         nextobjectid="4",
     )
     properties = ET.SubElement(tiled_map, "properties")
-    property_node(properties, "art_direction", "approved-close-apartment")
+    property_node(properties, "art_direction", "approved-close-apartment-higher-angle")
     property_node(properties, "grid", "16")
     property_node(properties, "source", "original real-photo-based concept")
 
@@ -195,7 +174,7 @@ def write_map(atlas: Image.Image, gids: list[int]) -> None:
         name="Facade left",
         type="collision",
         x="0",
-        y="179",
+        y="33",
         width=str(DOOR[0] - 18),
         height="40",
     )
@@ -206,7 +185,7 @@ def write_map(atlas: Image.Image, gids: list[int]) -> None:
         name="Facade right",
         type="collision",
         x=str(DOOR[0] + 18),
-        y="179",
+        y="33",
         width=str(MAP_SIZE[0] - DOOR[0] - 18),
         height="40",
     )
@@ -238,6 +217,7 @@ def main() -> None:
         method=Image.Quantize.MEDIANCUT,
         dither=Image.Dither.NONE,
     ).convert("RGBA").save(OUTPUT)
+    write_canopies(Image.open(OUTPUT).convert("RGBA"))
     print(
         f"Built {MAP_TILES[0]}x{MAP_TILES[1]} Tiled screen "
         f"with {len(set(gids))} unique tiles"

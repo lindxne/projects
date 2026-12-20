@@ -7,12 +7,47 @@ const INTERIOR_SPAWN := Vector2(192, 207)
 const PICKUP_DISTANCE := 26.0
 const CHEST_PICKUP_DISTANCE := 34.0
 const PICKUP_PRESENTATION_TIME := 1.4
-const EXTERIOR_ZOOM_MIN := 1.0
+const EXTERIOR_ZOOM_MIN := 1.5
 const EXTERIOR_ZOOM_MAX := 3.0
 const EXTERIOR_ZOOM_STEP := 0.25
 const EXTERIOR_TEXTURE := preload("res://assets/mira-exterior.png")
 const MIRA17_SCREEN_TEXTURE := preload("res://assets/mira17-tiled-screen.png")
-const MIRA17_DOOR_IN_SCREEN := Vector2(346, 219)
+const MIRA17_CANOPY_TEXTURE := preload("res://assets/mira17-canopies.png")
+const MIRA17_DOOR_IN_SCREEN := Vector2(344, 73)
+const MIRA17_SCREEN_SIZE := Vector2(512, 384)
+const MIRA17_SOLIDS := [
+	[Vector2(0, 33), Vector2(326, 40), "Mira17FacadeLeft"],
+	[Vector2(362, 33), Vector2(150, 40), "Mira17FacadeRight"],
+	[Vector2(-16, 0), Vector2(16, 384), "Mira17WestEdge"],
+	[Vector2(512, 0), Vector2(16, 384), "Mira17EastEdge"],
+	[Vector2(0, 384), Vector2(512, 16), "Mira17SouthEdge"],
+	[Vector2(62, 45), Vector2(52, 52), "Mira17TreeA"],
+	[Vector2(162, 85), Vector2(52, 55), "Mira17TreeB"],
+	[Vector2(432, 85), Vector2(52, 55), "Mira17TreeC"],
+	[Vector2(112, 182), Vector2(48, 60), "Mira17TreeD"],
+	[Vector2(60, 265), Vector2(56, 67), "Mira17TreeE"],
+	[Vector2(430, 188), Vector2(56, 62), "Mira17TreeF"],
+	[Vector2(392, 265), Vector2(56, 67), "Mira17TreeG"],
+	[Vector2(0, 70), Vector2(122, 92), "Mira17Playground"],
+	[Vector2(0, 55), Vector2(150, 20), "Mira17HedgeWest"],
+	[Vector2(172, 55), Vector2(138, 25), "Mira17HedgeMiddle"],
+	[Vector2(382, 58), Vector2(86, 22), "Mira17HedgeEast"],
+	[Vector2(251, 108), Vector2(40, 16), "Mira17BenchNorth"],
+	[Vector2(335, 180), Vector2(48, 16), "Mira17BenchSouth"],
+	[Vector2(232, 136), Vector2(12, 12), "Mira17LampWest"],
+	[Vector2(409, 188), Vector2(12, 14), "Mira17LampEast"],
+	[Vector2(39, 210), Vector2(36, 22), "Mira17Bush0"],
+	[Vector2(191, 200), Vector2(36, 22), "Mira17Bush1"],
+	[Vector2(166, 259), Vector2(36, 22), "Mira17Bush2"],
+	[Vector2(12, 330), Vector2(36, 22), "Mira17Bush3"],
+	[Vector2(156, 326), Vector2(36, 22), "Mira17Bush4"],
+	[Vector2(314, 208), Vector2(36, 22), "Mira17Bush5"],
+	[Vector2(369, 221), Vector2(36, 22), "Mira17Bush6"],
+	[Vector2(327, 287), Vector2(36, 22), "Mira17Bush7"],
+	[Vector2(456, 330), Vector2(36, 22), "Mira17Bush8"],
+	[Vector2(482, 108), Vector2(36, 22), "Mira17Bush9"],
+	[Vector2(242, 70), Vector2(36, 22), "Mira17Bush10"],
+]
 const INTERIOR_TEXTURE := preload("res://assets/mira-interior.png")
 const EXTERIOR_LAYOUT_PATH := "res://maps/khatezhino-slice.json"
 
@@ -36,6 +71,7 @@ var fade_amount := 0.0
 var transitioning := false
 var help_left := 5.0
 var exterior_zoom := 2.25
+var canopy_layer: Node2D
 var microphone_collected := false
 var armor_collected := false
 var chest_unlocked := false
@@ -59,7 +95,13 @@ func _ready() -> void:
 	player.microphone_swung.connect(_on_microphone_swung)
 	_build_exterior_collision()
 	_set_camera_limits(exterior_size)
+	canopy_layer = Node2D.new()
+	canopy_layer.z_index = 25
+	canopy_layer.draw.connect(_draw_canopies)
+	add_child(canopy_layer)
 	queue_redraw()
+	if canopy_layer:
+		canopy_layer.queue_redraw()
 	if "--smoke" in OS.get_cmdline_user_args():
 		_run_smoke.call_deferred()
 
@@ -81,6 +123,8 @@ func _process(delta: float) -> void:
 		_transition_location(not inside)
 
 	queue_redraw()
+	if canopy_layer:
+		canopy_layer.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if inside or transitioning or not (event is InputEventMouseButton):
@@ -98,6 +142,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	camera.zoom = Vector2.ONE * exterior_zoom
 	get_viewport().set_input_as_handled()
 	queue_redraw()
+	if canopy_layer:
+		canopy_layer.queue_redraw()
 
 func _draw() -> void:
 	var texture := INTERIOR_TEXTURE if inside else EXTERIOR_TEXTURE
@@ -109,7 +155,14 @@ func _draw() -> void:
 		_draw_training_dummy()
 		_draw_reward_chest()
 		_draw_microphone_pickup()
-	_draw_ui()
+
+func _draw_canopies() -> void:
+	_draw_canopy_crops()
+	_draw_ui(canopy_layer)
+
+func _draw_canopy_crops() -> void:
+	if not inside:
+		canopy_layer.draw_texture(MIRA17_CANOPY_TEXTURE, mira17_screen_origin)
 
 func _draw_exterior_labels() -> void:
 	var font := ThemeDB.fallback_font
@@ -172,27 +225,27 @@ func _draw_reward_chest() -> void:
 		draw_rect(Rect2(-3, -3, 6, 9), metal)
 	draw_set_transform(Vector2.ZERO)
 
-func _draw_ui() -> void:
+func _draw_ui(canvas: CanvasItem) -> void:
 	var camera: Camera2D = player.get_node("Camera2D")
 	var view_size := VIEWPORT_SIZE / camera.zoom.x
 	var camera_pos := camera.get_screen_center_position() - view_size * 0.5
 	if help_left > 0.0:
 		var panel := Rect2(camera_pos + Vector2(8, 8), Vector2(270, 32))
-		draw_rect(panel, Color(0.04, 0.055, 0.06, 0.88))
-		draw_rect(Rect2(panel.position, Vector2(3, panel.size.y)), Color("#d3a94f"))
-		draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 13), "WASD / стрелки: идти    J: микрофон    Ctrl + колесо: масштаб", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#fff8dc"))
-		draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 26), "Вход: идти прямо в дверь", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#bde0c4"))
+		canvas.draw_rect(panel, Color(0.04, 0.055, 0.06, 0.88))
+		canvas.draw_rect(Rect2(panel.position, Vector2(3, panel.size.y)), Color("#d3a94f"))
+		canvas.draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 13), "WASD / стрелки: идти    J: микрофон    Ctrl + колесо: масштаб", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#fff8dc"))
+		canvas.draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 26), "Вход: идти прямо в дверь", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#bde0c4"))
 
 	if message_left > 0.0:
 		var message_width := ThemeDB.fallback_font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 		var m := camera_pos + Vector2((view_size.x - message_width) * 0.5, 55)
-		draw_rect(Rect2(m - Vector2(8, 13), Vector2(message_width + 16, 21)), Color(0.04, 0.055, 0.06, 0.92))
-		draw_string(ThemeDB.fallback_font, m, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffe28a"))
+		canvas.draw_rect(Rect2(m - Vector2(8, 13), Vector2(message_width + 16, 21)), Color(0.04, 0.055, 0.06, 0.92))
+		canvas.draw_string(ThemeDB.fallback_font, m, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffe28a"))
 	if pickup_presenting:
 		var title_position := camera_pos + Vector2(view_size.x * 0.5 - 92, view_size.y * 0.18)
-		draw_rect(Rect2(title_position - Vector2(10, 16), Vector2(184, 28)), Color(0.04, 0.055, 0.06, 0.94))
-		draw_rect(Rect2(title_position - Vector2(10, 16), Vector2(184, 28)), Color("#d3a94f"), false, 1.0)
-		draw_string(ThemeDB.fallback_font, title_position, pickup_title, HORIZONTAL_ALIGNMENT_CENTER, 164, 11, Color("#ffe28a"))
+		canvas.draw_rect(Rect2(title_position - Vector2(10, 16), Vector2(184, 28)), Color(0.04, 0.055, 0.06, 0.94))
+		canvas.draw_rect(Rect2(title_position - Vector2(10, 16), Vector2(184, 28)), Color("#d3a94f"), false, 1.0)
+		canvas.draw_string(ThemeDB.fallback_font, title_position, pickup_title, HORIZONTAL_ALIGNMENT_CENTER, 164, 11, Color("#ffe28a"))
 
 func _build_exterior_collision() -> void:
 	_clear_solids()
@@ -200,12 +253,10 @@ func _build_exterior_collision() -> void:
 		_add_map_polygon(feature.points, "OSM%d" % int(feature.id), CollisionPolygon2D.BUILD_SOLIDS)
 		for face: Array in _building_facades(feature):
 			_add_map_polygon(face, "Facade%d" % int(feature.id), CollisionPolygon2D.BUILD_SOLIDS)
-	_add_solid(Rect2(mira17_screen_origin + Vector2(0, 179), Vector2(328, 40)), "Mira17FacadeLeft")
-	_add_solid(Rect2(mira17_screen_origin + Vector2(364, 179), Vector2(452, 40)), "Mira17FacadeRight")
-	_add_solid(Rect2(mira17_screen_origin + Vector2(154, 0), Vector2(12, 432)), "Mira17WestEdge")
-	_add_solid(Rect2(mira17_screen_origin + Vector2(644, 0), Vector2(24, 432)), "Mira17EastEdge")
-	_add_solid(Rect2(mira17_screen_origin + Vector2(150, 330), Vector2(518, 24)), "Mira17SouthEdge")
+	for solid: Array in MIRA17_SOLIDS:
+		_add_solid(Rect2(mira17_screen_origin + solid[0], solid[1]), solid[2])
 	_add_solid(Rect2(chest_position - Vector2(15, 10), Vector2(30, 22)), "RewardChest")
+	_add_solid(Rect2(dummy_position + Vector2(-10, -2), Vector2(20, 12)), "TrainingDummy")
 	_add_map_polygon(exterior_layout.boundary, "SliceBoundary", CollisionPolygon2D.BUILD_SEGMENTS)
 	_add_world_bounds(exterior_size)
 
@@ -308,6 +359,8 @@ func _present_important_item(item_kind: String, title: String, completion_messag
 	player.controls_enabled = false
 	player.present_item(item_kind)
 	queue_redraw()
+	if canopy_layer:
+		canopy_layer.queue_redraw()
 	await get_tree().create_timer(PICKUP_PRESENTATION_TIME).timeout
 	player.clear_presented_item()
 	player.controls_enabled = true
@@ -315,6 +368,8 @@ func _present_important_item(item_kind: String, title: String, completion_messag
 	message = completion_message
 	message_left = 1.5
 	queue_redraw()
+	if canopy_layer:
+		canopy_layer.queue_redraw()
 
 func _transition_location(target_inside: bool) -> void:
 	transitioning = true
@@ -344,14 +399,19 @@ func _apply_location(target_inside: bool) -> void:
 		player.position = exterior_spawn
 		camera.zoom = Vector2.ONE * exterior_zoom
 		_set_camera_limits(exterior_size)
-	queue_redraw()
+		queue_redraw()
+		if canopy_layer:
+			canopy_layer.queue_redraw()
 
 func _set_camera_limits(size: Vector2) -> void:
 	var camera: Camera2D = player.get_node("Camera2D")
-	camera.limit_left = 0
-	camera.limit_top = 0
-	camera.limit_right = int(size.x)
-	camera.limit_bottom = int(size.y)
+	var bounds := Rect2(Vector2.ZERO, size)
+	if size == exterior_size:
+		bounds = Rect2(mira17_screen_origin, MIRA17_SCREEN_SIZE)
+	camera.limit_left = int(bounds.position.x)
+	camera.limit_top = int(bounds.position.y)
+	camera.limit_right = int(bounds.end.x)
+	camera.limit_bottom = int(bounds.end.y)
 	camera.reset_smoothing()
 
 func _on_microphone_swung(origin: Vector2, direction: Vector2) -> void:
@@ -368,6 +428,8 @@ func _on_microphone_swung(origin: Vector2, direction: Vector2) -> void:
 			message = "Микрофон: %d / 3 удара" % (3 - dummy_health)
 		message_left = 1.2
 		queue_redraw()
+		if canopy_layer:
+			canopy_layer.queue_redraw()
 
 func draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 	var points := PackedVector2Array()
@@ -417,7 +479,7 @@ func _run_smoke() -> void:
 		push_error("Smoke failed: exterior texture and geometry sizes differ")
 		get_tree().quit(1)
 		return
-	if MIRA17_SCREEN_TEXTURE.get_size() != Vector2(816, 432):
+	if MIRA17_SCREEN_TEXTURE.get_size() != Vector2(512, 384):
 		push_error("Smoke failed: Mira 17 screen has unexpected dimensions")
 		get_tree().quit(1)
 		return
@@ -476,6 +538,7 @@ func _run_smoke() -> void:
 		push_error("Smoke failed: the wall above the entrance has no collision")
 		get_tree().quit(1)
 		return
+	player.position.x = exterior_door.x
 	await _smoke_approach_door(&"move_up")
 	if not inside or player.position != INTERIOR_SPAWN:
 		push_error("Smoke failed: entering the building")
