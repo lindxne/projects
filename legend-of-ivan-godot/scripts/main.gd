@@ -187,7 +187,7 @@ func _clear_solids() -> void:
 func _is_near_active_door() -> bool:
 	var door_position := INTERIOR_DOOR if inside else EXTERIOR_DOOR
 	var door_delta := player.position - door_position
-	var doorway_half_width := 20.0 if inside else 14.0
+	var doorway_half_width := 28.0 if inside else 14.0
 	return absf(door_delta.x) < doorway_half_width and absf(door_delta.y) < 30.0
 
 func _is_moving_through_door(move_input: Vector2) -> bool:
