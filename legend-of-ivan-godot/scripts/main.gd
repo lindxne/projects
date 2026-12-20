@@ -8,6 +8,7 @@ const INTERIOR_DOOR := Vector2(192, 228)
 const EXTERIOR_SPAWN := Vector2(2520, 2045)
 const INTERIOR_SPAWN := Vector2(192, 207)
 const DUMMY_POSITION := Vector2(3030, 2160)
+const CHEST_POSITION := Vector2(3100, 2160)
 const MICROPHONE_PICKUP_POSITION := Vector2(2740, 2140)
 const PICKUP_DISTANCE := 26.0
 const PICKUP_PRESENTATION_TIME := 1.4
@@ -30,6 +31,9 @@ var transitioning := false
 var help_left := 5.0
 var exterior_zoom := 1.0
 var microphone_collected := false
+var armor_collected := false
+var chest_unlocked := false
+var chest_opened := false
 var pickup_presenting := false
 var pickup_title := ""
 
@@ -51,6 +55,9 @@ func _process(delta: float) -> void:
 	if not inside and not microphone_collected and not pickup_presenting:
 		if player.position.distance_to(MICROPHONE_PICKUP_POSITION) < PICKUP_DISTANCE:
 			_collect_microphone()
+	if not inside and chest_unlocked and not chest_opened and not pickup_presenting:
+		if player.position.distance_to(CHEST_POSITION) < PICKUP_DISTANCE:
+			_open_armor_chest()
 
 	var move_input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if nearby_door and not transitioning and _is_moving_through_door(move_input):
@@ -81,6 +88,7 @@ func _draw() -> void:
 	draw_texture_rect(texture, Rect2(Vector2.ZERO, size), false)
 	if not inside:
 		_draw_training_dummy()
+		_draw_reward_chest()
 		_draw_microphone_pickup()
 	_draw_ui()
 
@@ -108,6 +116,24 @@ func _draw_training_dummy() -> void:
 	draw_rect(Rect2(-12, 5, 24, 5), Color("#4a3024"))
 	draw_circle(Vector2(0, -8), 10.0, flash_color)
 	draw_arc(Vector2.ZERO, 18.0, 0.2, 2.9, 12, Color("#e3b761"), 2.0)
+	draw_set_transform(Vector2.ZERO)
+
+func _draw_reward_chest() -> void:
+	draw_set_transform(CHEST_POSITION)
+	draw_ellipse(Vector2(0, 10), Vector2(13, 4), Color(0.05, 0.07, 0.08, 0.35))
+	if chest_opened:
+		draw_rect(Rect2(-13, 1, 26, 13), Color("#74472d"))
+		draw_rect(Rect2(-11, 3, 22, 4), Color("#d3a94f"))
+		draw_rect(Rect2(-13, -12, 26, 9), Color("#9d6438"))
+		draw_line(Vector2(-13, -3), Vector2(-10, -12), Color("#4a3024"), 2.0)
+		draw_line(Vector2(13, -3), Vector2(10, -12), Color("#4a3024"), 2.0)
+	else:
+		var wood := Color("#a86a38") if chest_unlocked else Color("#76503a")
+		var metal := Color("#f0c65c") if chest_unlocked else Color("#8d8377")
+		draw_rect(Rect2(-13, -8, 26, 22), wood)
+		draw_rect(Rect2(-13, -8, 26, 6), wood.lightened(0.12))
+		draw_line(Vector2(-13, -1), Vector2(13, -1), Color("#4a3024"), 2.0)
+		draw_rect(Rect2(-3, -3, 6, 9), metal)
 	draw_set_transform(Vector2.ZERO)
 
 func _draw_ui() -> void:
@@ -191,16 +217,24 @@ func _is_moving_through_door(move_input: Vector2) -> bool:
 
 func _collect_microphone() -> void:
 	microphone_collected = true
+	await _present_important_item("microphone", "Микрофон «Эхо-58»", "Новый микрофон добавлен")
+
+func _open_armor_chest() -> void:
+	chest_opened = true
+	armor_collected = true
+	await _present_important_item("armor", "Жилет «Ритм»", "Новая броня добавлена")
+
+func _present_important_item(item_kind: String, title: String, completion_message: String) -> void:
 	pickup_presenting = true
-	pickup_title = "Микрофон «Эхо-58»"
+	pickup_title = title
 	player.controls_enabled = false
-	player.present_item("microphone")
+	player.present_item(item_kind)
 	queue_redraw()
 	await get_tree().create_timer(PICKUP_PRESENTATION_TIME).timeout
 	player.clear_presented_item()
 	player.controls_enabled = true
 	pickup_presenting = false
-	message = "Новый микрофон добавлен"
+	message = completion_message
 	message_left = 1.5
 	queue_redraw()
 
@@ -249,7 +283,11 @@ func _on_microphone_swung(origin: Vector2, direction: Vector2) -> void:
 	if hit_point.distance_to(DUMMY_POSITION) < 30.0:
 		dummy_health -= 1
 		dummy_flash = 0.12
-		message = "Микрофон: %d / 3 удара" % (3 - dummy_health)
+		if dummy_health <= 0:
+			chest_unlocked = true
+			message = "Манекен побеждён. Сундук разблокирован"
+		else:
+			message = "Микрофон: %d / 3 удара" % (3 - dummy_health)
 		message_left = 1.2
 		queue_redraw()
 
@@ -275,8 +313,14 @@ func _run_smoke() -> void:
 
 	for hit in range(3):
 		_on_microphone_swung(Vector2(2990, 2160), Vector2.RIGHT)
-	if dummy_health != 0:
+	if dummy_health != 0 or not chest_unlocked:
 		push_error("Smoke failed: microphone combat")
+		get_tree().quit(1)
+		return
+
+	await _open_armor_chest()
+	if not chest_opened or not armor_collected or pickup_presenting or not player.controls_enabled:
+		push_error("Smoke failed: armor reward chest")
 		get_tree().quit(1)
 		return
 
@@ -286,5 +330,5 @@ func _run_smoke() -> void:
 		get_tree().quit(1)
 		return
 
-	print("SMOKE PASS: automatic doors, microphone pickup, and combat")
+	print("SMOKE PASS: automatic doors, combat reward chest, and important item pickups")
 	get_tree().quit(0)

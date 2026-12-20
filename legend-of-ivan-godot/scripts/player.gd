@@ -68,6 +68,19 @@ func _draw_pickup_presentation() -> void:
 		draw_circle(Vector2(-2, -40), 2.0, Color("#80b8c2"))
 		draw_line(Vector2(-13, -34), Vector2(-9, -34), Color("#f7d66d"), 2.0)
 		draw_line(Vector2(9, -34), Vector2(13, -34), Color("#f7d66d"), 2.0)
+	elif presented_item == "armor":
+		var vest := PackedVector2Array([
+			Vector2(-10, -43),
+			Vector2(-3, -46),
+			Vector2(0, -40),
+			Vector2(3, -46),
+			Vector2(10, -43),
+			Vector2(8, -25),
+			Vector2(-8, -25),
+		])
+		draw_colored_polygon(vest, Color("#4f7180"))
+		draw_polyline(vest, Color("#253a46"), 2.0)
+		draw_line(Vector2(0, -40), Vector2(0, -26), Color("#d3a94f"), 2.0)
 
 func _update_sprite(moving: bool) -> void:
 	var pair := 0
