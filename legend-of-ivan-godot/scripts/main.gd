@@ -86,7 +86,7 @@ func _build_exterior_collision() -> void:
 	_clear_solids()
 	_add_solid(Rect2(480, 335, 174, 55), "Mira17ATop")
 	_add_solid(Rect2(480, 335, 56, 200), "Mira17ASide")
-	_add_solid(Rect2(730, 450, 58, 212), "Mira17Side")
+	_add_solid(Rect2(845, 450, 63, 212), "Mira17Side")
 	_add_solid(Rect2(730, 600, 198, 62), "Mira17Bottom")
 	_add_solid(Rect2(815, 335, 120, 48), "NorthApartment")
 	_add_solid(Rect2(955, 445, 118, 48), "EastApartment")
