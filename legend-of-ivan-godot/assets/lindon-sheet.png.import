@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0war5gaq1l88"
-path="res://.godot/imported/ivan-sheet.png-ccec8b489055c91bfa163525b1eb5a8d.ctex"
+uid="uid://bivglwwgkwp2b"
+path="res://.godot/imported/lindon-sheet.png-69a1c0072f4561dd14b5210c838f7904.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ivan-sheet.png"
-dest_files=["res://.godot/imported/ivan-sheet.png-ccec8b489055c91bfa163525b1eb5a8d.ctex"]
+source_file="res://assets/lindon-sheet.png"
+dest_files=["res://.godot/imported/lindon-sheet.png-69a1c0072f4561dd14b5210c838f7904.ctex"]
 
 [params]
 

@@ -250,7 +250,7 @@ def make_interior():
     image.save(ASSETS / "mira-interior.png", optimize=True)
 
 
-def make_ivan():
+def make_lindon():
     sheet = Image.new("RGBA", (32 * 8, 32), (0, 0, 0, 0))
     for frame in range(8):
         direction = frame // 2
@@ -258,11 +258,11 @@ def make_ivan():
         image = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
         draw = ImageDraw.Draw(image)
         ox = 0 if step == 0 else 1
-        hair = "#5a382e"
-        skin = "#e6ad72"
-        shirt = "#55a35c"
-        shirt_dark = "#34754e"
-        pants = "#39445f"
+        hair = "#171820"
+        skin = "#e3b18f"
+        shirt = "#f3eee1"
+        shirt_dark = "#d8d2c7"
+        pants = "#31343d"
         shoes = "#372a35"
         outline = INK
         if direction == 0:  # down
@@ -283,6 +283,10 @@ def make_ivan():
             draw.point((20, 12), fill=outline)
         draw.rectangle((10, 15, 22, 23), fill=shirt, outline=outline)
         draw.rectangle((10, 21, 22, 24), fill=shirt_dark)
+        # Black headphones around Lindon's neck, based on the supplied portrait.
+        draw.line((11, 17, 21, 17), fill="#20232b", width=2)
+        draw.rectangle((9, 17, 12, 22), fill="#20232b", outline=outline)
+        draw.rectangle((20, 17, 23, 22), fill="#20232b", outline=outline)
         if step == 0:
             draw.rectangle((11, 24, 15, 28), fill=pants, outline=outline)
             draw.rectangle((18, 24, 22, 28), fill=pants, outline=outline)
@@ -297,12 +301,12 @@ def make_ivan():
         draw.line((22, 18, 25, 24), fill="#252a34", width=2)
         draw.ellipse((21, 16, 24, 19), fill="#9da6ad", outline=outline)
         sheet.alpha_composite(image, (frame * 32, 0))
-    sheet.save(ASSETS / "ivan-sheet.png", optimize=True)
+    sheet.save(ASSETS / "lindon-sheet.png", optimize=True)
 
 
 if __name__ == "__main__":
     ASSETS.mkdir(parents=True, exist_ok=True)
     make_exterior()
     make_interior()
-    make_ivan()
-    print("Generated original pixel-art exterior, interior, and Ivan sprite sheet.")
+    make_lindon()
+    print("Generated original pixel-art exterior, interior, and Lindon sprite sheet.")
