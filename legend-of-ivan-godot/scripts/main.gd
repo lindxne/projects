@@ -94,7 +94,7 @@ func _build_interior_collision() -> void:
 	_add_solid(Rect2(0, 0, 54, WORLD_SIZE.y), "WestWall")
 	_add_solid(Rect2(714, 0, 54, WORLD_SIZE.y), "EastWall")
 	_add_solid(Rect2(0, 470, WORLD_SIZE.x, 42), "SouthWall")
-	_add_solid(Rect2(285, 0, 156, 190), "Stairs")
+	_add_solid(Rect2(285, 0, 228, 190), "Stairs")
 	_add_solid(Rect2(92, 70, 195, 112), "Mailboxes")
 	_add_solid(Rect2(585, 62, 128, 150), "RadiatorAndPlant")
 	_add_solid(Rect2(0, 280, 112, 125), "Bench")
