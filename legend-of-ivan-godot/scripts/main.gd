@@ -1,15 +1,9 @@
 extends Node2D
 
 const VIEWPORT_SIZE := Vector2(768, 512)
-const EXTERIOR_SIZE := Vector2(4608, 3072)
 const INTERIOR_SIZE := Vector2(384, 256)
-const EXTERIOR_DOOR := Vector2(2520, 1980)
 const INTERIOR_DOOR := Vector2(192, 228)
-const EXTERIOR_SPAWN := Vector2(2520, 2045)
 const INTERIOR_SPAWN := Vector2(192, 207)
-const DUMMY_POSITION := Vector2(3030, 2160)
-const CHEST_POSITION := Vector2(3100, 2160)
-const MICROPHONE_PICKUP_POSITION := Vector2(2740, 2140)
 const PICKUP_DISTANCE := 26.0
 const PICKUP_PRESENTATION_TIME := 1.4
 const EXTERIOR_ZOOM_MIN := 0.75
@@ -17,7 +11,15 @@ const EXTERIOR_ZOOM_MAX := 1.5
 const EXTERIOR_ZOOM_STEP := 0.1
 const EXTERIOR_TEXTURE := preload("res://assets/mira-exterior.png")
 const INTERIOR_TEXTURE := preload("res://assets/mira-interior.png")
+const EXTERIOR_LAYOUT_PATH := "res://maps/khatezhino-slice.json"
 
+var exterior_layout: Dictionary
+var exterior_size: Vector2
+var exterior_door: Vector2
+var exterior_spawn: Vector2
+var dummy_position: Vector2
+var chest_position: Vector2
+var microphone_pickup_position: Vector2
 var inside := false
 var nearby_door := false
 var message := ""
@@ -34,14 +36,23 @@ var microphone_collected := false
 var armor_collected := false
 var chest_unlocked := false
 var chest_opened := false
+var chapter_complete := false
 var pickup_presenting := false
 var pickup_title := ""
 
 func _ready() -> void:
 	player = $Player
+	exterior_layout = JSON.parse_string(FileAccess.get_file_as_string(EXTERIOR_LAYOUT_PATH))
+	exterior_size = _map_point([exterior_layout.width, exterior_layout.height])
+	exterior_door = _map_point(exterior_layout.markers.door)
+	exterior_spawn = _map_point(exterior_layout.markers.spawn)
+	dummy_position = _map_point(exterior_layout.markers.dummy)
+	chest_position = _map_point(exterior_layout.markers.chest)
+	microphone_pickup_position = _map_point(exterior_layout.markers.microphone)
+	player.position = exterior_spawn
 	player.microphone_swung.connect(_on_microphone_swung)
 	_build_exterior_collision()
-	_set_camera_limits(EXTERIOR_SIZE)
+	_set_camera_limits(exterior_size)
 	queue_redraw()
 	if "--smoke" in OS.get_cmdline_user_args():
 		_run_smoke.call_deferred()
@@ -53,10 +64,10 @@ func _process(delta: float) -> void:
 	nearby_door = _is_near_active_door()
 	$FadeLayer/FadeRect.color.a = fade_amount
 	if not inside and not microphone_collected and not pickup_presenting:
-		if player.position.distance_to(MICROPHONE_PICKUP_POSITION) < PICKUP_DISTANCE:
+		if player.position.distance_to(microphone_pickup_position) < PICKUP_DISTANCE:
 			_collect_microphone()
 	if not inside and chest_unlocked and not chest_opened and not pickup_presenting:
-		if player.position.distance_to(CHEST_POSITION) < PICKUP_DISTANCE:
+		if player.position.distance_to(chest_position) < PICKUP_DISTANCE:
 			_open_armor_chest()
 
 	var move_input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -84,18 +95,35 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var texture := INTERIOR_TEXTURE if inside else EXTERIOR_TEXTURE
-	var size := INTERIOR_SIZE if inside else EXTERIOR_SIZE
+	var size := INTERIOR_SIZE if inside else exterior_size
 	draw_texture_rect(texture, Rect2(Vector2.ZERO, size), false)
 	if not inside:
+		_draw_exterior_labels()
 		_draw_training_dummy()
 		_draw_reward_chest()
 		_draw_microphone_pickup()
 	_draw_ui()
 
+func _draw_exterior_labels() -> void:
+	var font := ThemeDB.fallback_font
+	var camera: Camera2D = player.get_node("Camera2D")
+	if camera.zoom.x >= 0.85:
+		return
+	for label: Dictionary in exterior_layout.labels:
+		if label.kind == "path":
+			continue
+		var point := _map_point(label.point)
+		var text: String = label.text
+		var font_size := 15 if label.kind != "path" else 11
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var origin := point - Vector2(width * 0.5, 0.0)
+		draw_rect(Rect2(origin - Vector2(5, font_size - 2), Vector2(width + 10, font_size + 4)), Color("#2e433b"))
+		draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#f4e6bb"))
+
 func _draw_microphone_pickup() -> void:
 	if microphone_collected:
 		return
-	draw_set_transform(MICROPHONE_PICKUP_POSITION)
+	draw_set_transform(microphone_pickup_position)
 	draw_ellipse(Vector2(0, 7), Vector2(9, 3), Color(0.05, 0.07, 0.08, 0.35))
 	draw_line(Vector2(-5, 5), Vector2(5, -5), Color("#4c5260"), 5.0)
 	draw_circle(Vector2(8, -8), 7.0, Color("#252238"))
@@ -106,11 +134,10 @@ func _draw_microphone_pickup() -> void:
 
 func _draw_training_dummy() -> void:
 	if dummy_health <= 0:
-		draw_string(ThemeDB.fallback_font, DUMMY_POSITION + Vector2(-46, 34), "манекен побеждён", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#f7e8b0"))
 		return
 
 	var flash_color := Color("#fff6cf") if dummy_flash > 0.0 else Color("#b98a55")
-	draw_set_transform(DUMMY_POSITION)
+	draw_set_transform(dummy_position)
 	draw_ellipse(Vector2(0, 16), Vector2(11, 4), Color(0.05, 0.07, 0.08, 0.35))
 	draw_rect(Rect2(-3, -2, 6, 25), Color("#4a3024"))
 	draw_rect(Rect2(-12, 5, 24, 5), Color("#4a3024"))
@@ -119,7 +146,7 @@ func _draw_training_dummy() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 func _draw_reward_chest() -> void:
-	draw_set_transform(CHEST_POSITION)
+	draw_set_transform(chest_position)
 	draw_ellipse(Vector2(0, 10), Vector2(13, 4), Color(0.05, 0.07, 0.08, 0.35))
 	if chest_opened:
 		draw_rect(Rect2(-13, 1, 26, 13), Color("#74472d"))
@@ -148,8 +175,9 @@ func _draw_ui() -> void:
 		draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 26), "Вход: идти прямо в дверь", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#bde0c4"))
 
 	if message_left > 0.0:
-		var m := camera_pos + Vector2(view_size.x * 0.5 - 66, 55)
-		draw_rect(Rect2(m - Vector2(8, 13), Vector2(210, 21)), Color(0.04, 0.055, 0.06, 0.92))
+		var message_width := ThemeDB.fallback_font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		var m := camera_pos + Vector2((view_size.x - message_width) * 0.5, 55)
+		draw_rect(Rect2(m - Vector2(8, 13), Vector2(message_width + 16, 21)), Color(0.04, 0.055, 0.06, 0.92))
 		draw_string(ThemeDB.fallback_font, m, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffe28a"))
 	if pickup_presenting:
 		var title_position := camera_pos + Vector2(view_size.x * 0.5 - 92, view_size.y * 0.72)
@@ -159,14 +187,30 @@ func _draw_ui() -> void:
 
 func _build_exterior_collision() -> void:
 	_clear_solids()
-	_add_solid(Rect2(1440, 1005, 840, 165), "Mira17ATop")
-	_add_solid(Rect2(1440, 1005, 522, 600), "Mira17ASide")
-	_add_solid(Rect2(2300, 1562, 356, 424), "Mira17Upper")
-	_add_solid(Rect2(2300, 1862, 396, 124), "Mira17Bottom")
-	_add_solid(Rect2(2445, 1005, 360, 144), "NorthApartment")
-	_add_solid(Rect2(2865, 1335, 354, 144), "EastApartment")
-	_add_solid(Rect2(3414, 1080, 192, 510), "EastTower")
-	_add_world_bounds(EXTERIOR_SIZE)
+	for feature: Dictionary in exterior_layout.buildings:
+		_add_map_polygon(feature.points, "OSM%d" % int(feature.id), CollisionPolygon2D.BUILD_SOLIDS)
+	_add_solid(Rect2(chest_position - Vector2(15, 10), Vector2(30, 22)), "RewardChest")
+	_add_map_polygon(exterior_layout.boundary, "SliceBoundary", CollisionPolygon2D.BUILD_SEGMENTS)
+	_add_world_bounds(exterior_size)
+
+func _map_point(point: Array) -> Vector2:
+	return Vector2(point[0], point[1]) * float(exterior_layout.scale)
+
+func _map_polygon(points: Array) -> PackedVector2Array:
+	var polygon := PackedVector2Array()
+	for point: Array in points:
+		polygon.append(_map_point(point))
+	return polygon
+
+func _add_map_polygon(points: Array, body_name: String, mode: CollisionPolygon2D.BuildMode) -> void:
+	var body := StaticBody2D.new()
+	body.name = body_name
+	var shape := CollisionPolygon2D.new()
+	shape.build_mode = mode
+	shape.polygon = _map_polygon(points)
+	body.add_child(shape)
+	add_child(body)
+	solids.append(body)
 
 func _build_interior_collision() -> void:
 	_clear_solids()
@@ -207,7 +251,7 @@ func _clear_solids() -> void:
 	solids.clear()
 
 func _is_near_active_door() -> bool:
-	var door_position := INTERIOR_DOOR if inside else EXTERIOR_DOOR
+	var door_position := INTERIOR_DOOR if inside else exterior_door
 	var door_delta := player.position - door_position
 	var doorway_half_width := 28.0 if inside else 14.0
 	return absf(door_delta.x) < doorway_half_width and absf(door_delta.y) < 30.0
@@ -222,7 +266,9 @@ func _collect_microphone() -> void:
 func _open_armor_chest() -> void:
 	chest_opened = true
 	armor_collected = true
-	await _present_important_item("armor", "Жилет «Ритм»", "Новая броня добавлена")
+	await _present_important_item("armor", "Жилет «Ритм»", "Глава 1 завершена: жилет получен")
+	chapter_complete = true
+	message_left = 3.0
 
 func _present_important_item(item_kind: String, title: String, completion_message: String) -> void:
 	pickup_presenting = true
@@ -263,9 +309,9 @@ func _apply_location(target_inside: bool) -> void:
 		message_left = 1.5
 	else:
 		_build_exterior_collision()
-		player.position = EXTERIOR_SPAWN
+		player.position = exterior_spawn
 		camera.zoom = Vector2.ONE * exterior_zoom
-		_set_camera_limits(EXTERIOR_SIZE)
+		_set_camera_limits(exterior_size)
 	queue_redraw()
 
 func _set_camera_limits(size: Vector2) -> void:
@@ -280,7 +326,7 @@ func _on_microphone_swung(origin: Vector2, direction: Vector2) -> void:
 	if inside or dummy_health <= 0:
 		return
 	var hit_point := origin + direction * 22.0
-	if hit_point.distance_to(DUMMY_POSITION) < 30.0:
+	if hit_point.distance_to(dummy_position) < 30.0:
 		dummy_health -= 1
 		dummy_flash = 0.12
 		if dummy_health <= 0:
@@ -299,6 +345,27 @@ func draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 	draw_colored_polygon(points, color)
 
 func _run_smoke() -> void:
+	if EXTERIOR_TEXTURE.get_size() != exterior_size:
+		push_error("Smoke failed: exterior texture and geometry sizes differ")
+		get_tree().quit(1)
+		return
+	var outline := _map_polygon(exterior_layout.boundary)
+	for label: Dictionary in exterior_layout.labels:
+		if not Geometry2D.is_point_in_polygon(_map_point(label.point), outline):
+			push_error("Smoke failed: exterior label outside the boundary: %s" % label.text)
+			get_tree().quit(1)
+			return
+	for marker: Array in exterior_layout.markers.values():
+		var point := _map_point(marker)
+		if not Geometry2D.is_point_in_polygon(point, outline):
+			push_error("Smoke failed: marker outside the exterior boundary")
+			get_tree().quit(1)
+			return
+		for feature: Dictionary in exterior_layout.buildings:
+			if Geometry2D.is_point_in_polygon(point, _map_polygon(feature.points)):
+				push_error("Smoke failed: exterior marker inside a building footprint")
+				get_tree().quit(1)
+				return
 	_apply_location(true)
 	if not inside or player.position != INTERIOR_SPAWN:
 		push_error("Smoke failed: entering the building")
@@ -306,20 +373,20 @@ func _run_smoke() -> void:
 		return
 
 	_apply_location(false)
-	if inside:
+	if inside or player.position != exterior_spawn:
 		push_error("Smoke failed: leaving the building")
 		get_tree().quit(1)
 		return
 
 	for hit in range(3):
-		_on_microphone_swung(Vector2(2990, 2160), Vector2.RIGHT)
+		_on_microphone_swung(dummy_position - Vector2(40, 0), Vector2.RIGHT)
 	if dummy_health != 0 or not chest_unlocked:
 		push_error("Smoke failed: microphone combat")
 		get_tree().quit(1)
 		return
 
 	await _open_armor_chest()
-	if not chest_opened or not armor_collected or pickup_presenting or not player.controls_enabled:
+	if not chest_opened or not armor_collected or not chapter_complete or pickup_presenting or not player.controls_enabled:
 		push_error("Smoke failed: armor reward chest")
 		get_tree().quit(1)
 		return
@@ -330,5 +397,5 @@ func _run_smoke() -> void:
 		get_tree().quit(1)
 		return
 
-	print("SMOKE PASS: automatic doors, combat reward chest, and important item pickups")
+	print("SMOKE PASS: exterior geometry and markers, automatic doors, combat reward chest, and important item pickups")
 	get_tree().quit(0)
