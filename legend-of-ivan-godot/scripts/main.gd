@@ -385,6 +385,20 @@ func _is_grid_aligned(points: Array, closed: bool) -> bool:
 		previous = position
 	return true
 
+func _road_segment_hits_building(start: Vector2, end: Vector2) -> bool:
+	var segment := PackedVector2Array([start, end])
+	var sample_count := maxi(1, ceili(start.distance_to(end) / float(exterior_layout.scale)))
+	for body in solids:
+		var shape := body.get_child(0) as CollisionPolygon2D
+		if shape == null or shape.build_mode != CollisionPolygon2D.BUILD_SOLIDS:
+			continue
+		if not Geometry2D.intersect_polyline_with_polygon(segment, shape.polygon).is_empty():
+			return true
+		for i in range(sample_count + 1):
+			if Geometry2D.is_point_in_polygon(start.lerp(end, float(i) / sample_count), shape.polygon):
+				return true
+	return false
+
 func _run_smoke() -> void:
 	if EXTERIOR_TEXTURE.get_size() != exterior_size:
 		push_error("Smoke failed: exterior texture and geometry sizes differ")
@@ -400,6 +414,17 @@ func _run_smoke() -> void:
 			push_error("Smoke failed: road centerline off the terrain grid")
 			get_tree().quit(1)
 			return
+		for i in range(1, road.points.size()):
+			var start := _map_point(road.points[i - 1])
+			var end := _map_point(road.points[i])
+			if _road_segment_hits_building(start, end):
+				push_error("Smoke failed: road/path %d crosses a building collider" % int(road.id))
+				get_tree().quit(1)
+				return
+	if not _is_grid_aligned(exterior_layout.boundary, true):
+		push_error("Smoke failed: slice boundary off the terrain grid")
+		get_tree().quit(1)
+		return
 	var outline := _map_polygon(exterior_layout.boundary)
 	for label: Dictionary in exterior_layout.labels:
 		if not Geometry2D.is_point_in_polygon(_map_point(label.point), outline):
