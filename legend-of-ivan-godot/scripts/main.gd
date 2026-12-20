@@ -1,11 +1,13 @@
 extends Node2D
 
-const VIEWPORT_SIZE := Vector2(768, 512)
-const EXTERIOR_SIZE := Vector2(1536, 1024)
-const INTERIOR_SIZE := Vector2(768, 512)
-const EXTERIOR_DOOR := Vector2(840, 660)
-const INTERIOR_DOOR := Vector2(384, 442)
-const DUMMY_POSITION := Vector2(1010, 720)
+const VIEWPORT_SIZE := Vector2(384, 256)
+const EXTERIOR_SIZE := Vector2(4608, 3072)
+const INTERIOR_SIZE := Vector2(384, 256)
+const EXTERIOR_DOOR := Vector2(2520, 1980)
+const INTERIOR_DOOR := Vector2(192, 228)
+const EXTERIOR_SPAWN := Vector2(2520, 2045)
+const INTERIOR_SPAWN := Vector2(192, 207)
+const DUMMY_POSITION := Vector2(3030, 2160)
 const EXTERIOR_TEXTURE := preload("res://assets/mira-exterior.png")
 const INTERIOR_TEXTURE := preload("res://assets/mira-interior.png")
 
@@ -17,6 +19,9 @@ var dummy_health := 3
 var dummy_flash := 0.0
 var solids: Array[StaticBody2D] = []
 var player: CharacterBody2D
+var fade_amount := 0.0
+var transitioning := false
+var help_left := 5.0
 
 func _ready() -> void:
 	player = $Player
@@ -30,13 +35,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	message_left = maxf(message_left - delta, 0.0)
 	dummy_flash = maxf(dummy_flash - delta, 0.0)
+	help_left = maxf(help_left - delta, 0.0)
 	nearby_door = _is_near_active_door()
 
-	if Input.is_action_just_pressed("interact") and nearby_door:
-		if inside:
-			_leave_building()
-		else:
-			_enter_building()
+	if Input.is_action_just_pressed("interact") and nearby_door and not transitioning:
+		_transition_location(not inside)
 
 	queue_redraw()
 
@@ -47,6 +50,10 @@ func _draw() -> void:
 	if not inside:
 		_draw_training_dummy()
 	_draw_ui()
+	if fade_amount > 0.0:
+		var camera: Camera2D = player.get_node("Camera2D")
+		var camera_pos := camera.get_screen_center_position() - VIEWPORT_SIZE * 0.5
+		draw_rect(Rect2(camera_pos, VIEWPORT_SIZE), Color(0.04, 0.035, 0.06, fade_amount))
 
 func _draw_training_dummy() -> void:
 	if dummy_health <= 0:
@@ -55,55 +62,58 @@ func _draw_training_dummy() -> void:
 
 	var flash_color := Color("#fff6cf") if dummy_flash > 0.0 else Color("#b98a55")
 	draw_set_transform(DUMMY_POSITION)
-	draw_ellipse(Vector2(0, 24), Vector2(18, 6), Color(0.05, 0.07, 0.08, 0.35))
-	draw_rect(Rect2(-4, -2, 8, 38), Color("#4a3024"))
-	draw_rect(Rect2(-18, 8, 36, 7), Color("#4a3024"))
-	draw_circle(Vector2(0, -10), 15.0, flash_color)
-	draw_arc(Vector2.ZERO, 26.0, 0.2, 2.9, 12, Color("#e3b761"), 3.0)
+	draw_ellipse(Vector2(0, 16), Vector2(11, 4), Color(0.05, 0.07, 0.08, 0.35))
+	draw_rect(Rect2(-3, -2, 6, 25), Color("#4a3024"))
+	draw_rect(Rect2(-12, 5, 24, 5), Color("#4a3024"))
+	draw_circle(Vector2(0, -8), 10.0, flash_color)
+	draw_arc(Vector2.ZERO, 18.0, 0.2, 2.9, 12, Color("#e3b761"), 2.0)
 	draw_set_transform(Vector2.ZERO)
 
 func _draw_ui() -> void:
 	var camera: Camera2D = player.get_node("Camera2D")
 	var camera_pos := camera.get_screen_center_position() - VIEWPORT_SIZE * 0.5
-	var panel := Rect2(camera_pos + Vector2(18, 18), Vector2(318, 58))
-	draw_rect(panel, Color(0.04, 0.055, 0.06, 0.88))
-	draw_rect(Rect2(panel.position, Vector2(5, panel.size.y)), Color("#d3a94f"))
-	draw_string(ThemeDB.fallback_font, panel.position + Vector2(16, 23), "WASD / стрелки: идти    J / Пробел: микрофон", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#fff8dc"))
-	draw_string(ThemeDB.fallback_font, panel.position + Vector2(16, 44), "E / Enter: войти или выйти", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#bde0c4"))
+	if help_left > 0.0:
+		var panel := Rect2(camera_pos + Vector2(8, 8), Vector2(212, 32))
+		draw_rect(panel, Color(0.04, 0.055, 0.06, 0.88))
+		draw_rect(Rect2(panel.position, Vector2(3, panel.size.y)), Color("#d3a94f"))
+		draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 13), "WASD / стрелки: идти    J: микрофон", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#fff8dc"))
+		draw_string(ThemeDB.fallback_font, panel.position + Vector2(9, 26), "E / Enter: войти или выйти", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#bde0c4"))
 
 	if nearby_door:
-		var prompt := "E: выйти на улицу" if inside else "E: войти в Мира, 17"
-		var p := camera_pos + Vector2(272, 468)
-		draw_rect(Rect2(p - Vector2(14, 23), Vector2(250, 38)), Color(0.04, 0.055, 0.06, 0.92))
-		draw_string(ThemeDB.fallback_font, p, prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#ffe28a"))
+		var key_panel := Rect2(camera_pos + Vector2(346, 224), Vector2(24, 22))
+		draw_rect(key_panel, Color(0.04, 0.055, 0.06, 0.92))
+		draw_rect(key_panel, Color("#d3a94f"), false, 1.0)
+		draw_string(ThemeDB.fallback_font, key_panel.position + Vector2(8, 15), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffe28a"))
 
 	if message_left > 0.0:
-		var m := camera_pos + Vector2(230, 100)
-		draw_rect(Rect2(m - Vector2(14, 25), Vector2(360, 40)), Color(0.04, 0.055, 0.06, 0.92))
-		draw_string(ThemeDB.fallback_font, m, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffe28a"))
+		var m := camera_pos + Vector2(126, 55)
+		draw_rect(Rect2(m - Vector2(8, 13), Vector2(210, 21)), Color(0.04, 0.055, 0.06, 0.92))
+		draw_string(ThemeDB.fallback_font, m, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffe28a"))
 
 func _build_exterior_collision() -> void:
 	_clear_solids()
-	_add_solid(Rect2(480, 335, 174, 55), "Mira17ATop")
-	_add_solid(Rect2(480, 335, 56, 200), "Mira17ASide")
-	_add_solid(Rect2(845, 450, 63, 212), "Mira17Side")
-	_add_solid(Rect2(730, 600, 198, 62), "Mira17Bottom")
-	_add_solid(Rect2(815, 335, 120, 48), "NorthApartment")
-	_add_solid(Rect2(955, 445, 118, 48), "EastApartment")
-	_add_solid(Rect2(1138, 360, 64, 170), "EastTower")
+	_add_solid(Rect2(1440, 1005, 522, 165), "Mira17ATop")
+	_add_solid(Rect2(1440, 1005, 168, 600), "Mira17ASide")
+	_add_solid(Rect2(2535, 1350, 189, 636), "Mira17Side")
+	_add_solid(Rect2(2190, 1800, 594, 186), "Mira17Bottom")
+	_add_solid(Rect2(2445, 1005, 360, 144), "NorthApartment")
+	_add_solid(Rect2(2865, 1335, 354, 144), "EastApartment")
+	_add_solid(Rect2(3414, 1080, 192, 510), "EastTower")
 	_add_world_bounds(EXTERIOR_SIZE)
 
 func _build_interior_collision() -> void:
 	_clear_solids()
-	_add_solid(Rect2(0, 0, INTERIOR_SIZE.x, 58), "NorthWall")
-	_add_solid(Rect2(0, 0, 54, INTERIOR_SIZE.y), "WestWall")
-	_add_solid(Rect2(714, 0, 54, INTERIOR_SIZE.y), "EastWall")
-	_add_solid(Rect2(0, 470, INTERIOR_SIZE.x, 42), "SouthWall")
-	_add_solid(Rect2(285, 0, 228, 190), "Stairs")
-	_add_solid(Rect2(92, 70, 195, 112), "Mailboxes")
-	_add_solid(Rect2(585, 62, 128, 150), "RadiatorAndPlant")
-	_add_solid(Rect2(0, 280, 112, 125), "Bench")
-	_add_solid(Rect2(624, 325, 90, 145), "Cabinet")
+	_add_solid(Rect2(18, 16, 347, 19), "NorthWall")
+	_add_solid(Rect2(18, 16, 20, 223), "WestWall")
+	_add_solid(Rect2(345, 16, 20, 223), "EastWall")
+	_add_solid(Rect2(18, 221, 146, 18), "SouthWallLeft")
+	_add_solid(Rect2(220, 221, 145, 18), "SouthWallRight")
+	_add_solid(Rect2(224, 48, 48, 57), "BedLeft")
+	_add_solid(Rect2(286, 48, 48, 57), "BedRight")
+	_add_solid(Rect2(58, 120, 90, 46), "Table")
+	_add_solid(Rect2(257, 162, 69, 53), "Cabinet")
+	_add_solid(Rect2(55, 48, 75, 29), "Shelf")
+	_add_world_bounds(INTERIOR_SIZE)
 
 func _add_solid(rect: Rect2, node_name: String) -> void:
 	var body := StaticBody2D.new()
@@ -131,24 +141,33 @@ func _clear_solids() -> void:
 
 func _is_near_active_door() -> bool:
 	var door_position := INTERIOR_DOOR if inside else EXTERIOR_DOOR
-	return player.position.distance_to(door_position) < 58.0
+	return player.position.distance_to(door_position) < 30.0
 
-func _enter_building() -> void:
-	inside = true
-	_build_interior_collision()
-	player.position = Vector2(384, 426)
-	player.get_node("Sprite2D").scale = Vector2(1.45, 1.45)
-	_set_camera_limits(INTERIOR_SIZE)
-	message = "Подъезд Мира, 17"
-	message_left = 2.0
-	queue_redraw()
+func _transition_location(target_inside: bool) -> void:
+	transitioning = true
+	player.controls_enabled = false
+	var fade_out := create_tween()
+	fade_out.tween_property(self, "fade_amount", 1.0, 0.18)
+	await fade_out.finished
+	_apply_location(target_inside)
+	var fade_in := create_tween()
+	fade_in.tween_property(self, "fade_amount", 0.0, 0.18)
+	await fade_in.finished
+	player.controls_enabled = true
+	transitioning = false
 
-func _leave_building() -> void:
-	inside = false
-	_build_exterior_collision()
-	player.position = Vector2(840, 705)
-	player.get_node("Sprite2D").scale = Vector2.ONE
-	_set_camera_limits(EXTERIOR_SIZE)
+func _apply_location(target_inside: bool) -> void:
+	inside = target_inside
+	if inside:
+		_build_interior_collision()
+		player.position = INTERIOR_SPAWN
+		_set_camera_limits(INTERIOR_SIZE)
+		message = "Мира, 17"
+		message_left = 1.5
+	else:
+		_build_exterior_collision()
+		player.position = EXTERIOR_SPAWN
+		_set_camera_limits(EXTERIOR_SIZE)
 	queue_redraw()
 
 func _set_camera_limits(size: Vector2) -> void:
@@ -162,8 +181,8 @@ func _set_camera_limits(size: Vector2) -> void:
 func _on_microphone_swung(origin: Vector2, direction: Vector2) -> void:
 	if inside or dummy_health <= 0:
 		return
-	var hit_point := origin + direction * 34.0
-	if hit_point.distance_to(DUMMY_POSITION) < 46.0:
+	var hit_point := origin + direction * 22.0
+	if hit_point.distance_to(DUMMY_POSITION) < 30.0:
 		dummy_health -= 1
 		dummy_flash = 0.12
 		message = "Микрофон: %d / 3 удара" % (3 - dummy_health)
@@ -178,20 +197,20 @@ func draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 	draw_colored_polygon(points, color)
 
 func _run_smoke() -> void:
-	_enter_building()
-	if not inside or player.position != Vector2(384, 426):
+	_apply_location(true)
+	if not inside or player.position != INTERIOR_SPAWN:
 		push_error("Smoke failed: entering the building")
 		get_tree().quit(1)
 		return
 
-	_leave_building()
+	_apply_location(false)
 	if inside:
 		push_error("Smoke failed: leaving the building")
 		get_tree().quit(1)
 		return
 
 	for hit in range(3):
-		_on_microphone_swung(Vector2(966, 720), Vector2.RIGHT)
+		_on_microphone_swung(Vector2(2990, 2160), Vector2.RIGHT)
 	if dummy_health != 0:
 		push_error("Smoke failed: microphone combat")
 		get_tree().quit(1)

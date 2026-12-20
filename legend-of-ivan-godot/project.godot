@@ -16,8 +16,8 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]
 
-window/size/viewport_width=768
-window/size/viewport_height=512
+window/size/viewport_width=384
+window/size/viewport_height=256
 window/size/window_width_override=1536
 window/size/window_height_override=1024
 window/stretch/mode="canvas_items"

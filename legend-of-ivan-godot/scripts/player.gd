@@ -2,7 +2,7 @@ extends CharacterBody2D
 
 signal microphone_swung(origin: Vector2, direction: Vector2)
 
-const SPEED := 122.0
+const SPEED := 96.0
 const ATTACK_TIME := 0.22
 
 var facing := Vector2.DOWN
@@ -41,12 +41,12 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	_draw_ellipse(Vector2(0, 22), Vector2(11, 4), Color(0.08, 0.1, 0.11, 0.35))
+	_draw_ellipse(Vector2(0, 14), Vector2(7, 3), Color(0.08, 0.1, 0.11, 0.35))
 	if attack_left > 0.0:
 		var side := Vector2(-facing.y, facing.x)
-		var start := facing * 16.0 - side * 12.0
-		var finish := facing * 28.0 + side * 12.0
-		draw_arc(Vector2.ZERO, 30.0, start.angle(), finish.angle(), 7, Color("#f7d66d"), 4.0)
+		var start := facing * 10.0 - side * 8.0
+		var finish := facing * 20.0 + side * 8.0
+		draw_arc(Vector2.ZERO, 21.0, start.angle(), finish.angle(), 7, Color("#f7d66d"), 3.0)
 
 func _update_sprite(moving: bool) -> void:
 	var pair := 0
