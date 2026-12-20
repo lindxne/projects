@@ -23,12 +23,14 @@ canvas{display:block;image-rendering:pixelated}
 .prompt{left:50%;top:57%;transform:translateX(-50%);padding:4px 8px;background:#16291fed;border:1px solid #ddd08166;border-radius:4px;font-size:11px;white-space:nowrap}
 kbd{font:inherit;letter-spacing:0;padding:2px 4px;border:1px solid #778b657d;border-radius:3px;color:#fff0ce;margin:0 2px}
 #stick,.touch-actions{display:none}
-@media(pointer:coarse){
+@media(any-pointer:coarse){
  #stick,.touch-actions{display:flex;position:absolute;bottom:6%;align-items:center;justify-content:center;touch-action:none}
  #stick{left:4%;width:62px;height:62px;border-radius:50%;background:#192e24b0;border:1px solid #fff1b77d}
  #stick i{width:24px;height:24px;border-radius:50%;background:#e1c884;pointer-events:none}
  .touch-actions{right:4%;gap:8px}
  .touch-actions button{width:46px;height:46px;border-radius:50%;background:#20392a;color:#ffe2a2;border:1px solid #e2ce8a;font-size:19px}
+}
+@media(pointer:coarse){
  footer>span:first-child{display:none}
 }
 @media(max-width:600px){
@@ -36,7 +38,7 @@ kbd{font:inherit;letter-spacing:0;padding:2px 4px;border:1px solid #778b657d;bor
  .heading p,.objective strong{font-size:9px}.objective{right:4px;top:auto;bottom:4px;padding:3px 5px}
  .dialog{bottom:24%;width:77%;padding:6px 8px}
 }
-@media(max-width:600px) and (pointer:coarse) and (orientation:portrait){
+@media(max-width:600px) and (any-pointer:coarse) and (orientation:portrait){
  main{aspect-ratio:auto;padding-bottom:130px;background:#192e24}
  #game{aspect-ratio:16/9;height:auto}
  #stick,.touch-actions{bottom:39px}

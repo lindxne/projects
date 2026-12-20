@@ -4,7 +4,7 @@ import { bounds, clearing, containsPond, inStrikeRange, nearestPoint, points, po
 import './style.css'
 
 const $ = id => document.getElementById(id)
-const coarse = matchMedia('(pointer:coarse)').matches
+const touch = matchMedia('(any-pointer: coarse)')
 const asset = name => import.meta.env.BASE_URL + 'art/' + name + '.png'
 const facingAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }
 const facingFrames = { down: 0, up: 1, left: 2, right: 3 }
@@ -35,7 +35,9 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     stick.firstElementChild.style.transform = ''
   })
 }
-if (coarse) $('advance').textContent = '···  дальше'
+const updateAdvanceHint = () => { $('advance').textContent = touch.matches ? '···  дальше' : 'E · дальше' }
+touch.addEventListener('change', updateAdvanceHint)
+updateAdvanceHint()
 
 class Village extends Phaser.Scene {
   preload() {
@@ -188,7 +190,7 @@ class Village extends Phaser.Scene {
 
     const near = nearestPoint(hero.x, hero.y)
     $('prompt').hidden = !near || !!this.dialog
-    if (near) $('prompt').textContent = (coarse ? '···  ' : 'E · ') + near.name
+    if (near) $('prompt').textContent = (touch.matches ? '···  ' : 'E · ') + near.name
 
     for (const grass of this.world.grass) grass.rotation = Math.sin(t / 630 + grass.x / 29) * .14
     for (const mote of this.world.motes) {
