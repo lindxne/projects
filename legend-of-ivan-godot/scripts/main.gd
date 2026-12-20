@@ -126,12 +126,14 @@ func _draw_microphone_pickup() -> void:
 	if microphone_collected:
 		return
 	draw_set_transform(microphone_pickup_position)
-	draw_ellipse(Vector2(0, 7), Vector2(9, 3), Color(0.05, 0.07, 0.08, 0.35))
-	draw_line(Vector2(-5, 5), Vector2(5, -5), Color("#4c5260"), 5.0)
-	draw_circle(Vector2(8, -8), 7.0, Color("#252238"))
-	draw_circle(Vector2(6, -10), 2.0, Color("#80b8c2"))
-	draw_line(Vector2(-14, -10), Vector2(-10, -10), Color("#f7d66d"), 2.0)
-	draw_line(Vector2(10, -18), Vector2(10, -14), Color("#f7d66d"), 2.0)
+	draw_ellipse(Vector2(0, 6), Vector2(7, 2), Color(0.05, 0.07, 0.08, 0.3))
+	draw_line(Vector2(-4, 4), Vector2(3, -3), Color("#353b49"), 4.0)
+	draw_line(Vector2(-3, 3), Vector2(3, -3), Color("#7b8790"), 2.0)
+	draw_ellipse(Vector2(6, -6), Vector2(5, 4), Color("#252238"))
+	draw_ellipse(Vector2(5, -7), Vector2(4, 3), Color("#9daeb2"))
+	draw_line(Vector2(2, -8), Vector2(8, -4), Color("#4c626c"), 1.0)
+	draw_line(Vector2(4, -9), Vector2(10, -5), Color("#d5e0d5"), 1.0)
+	draw_line(Vector2(-10, -7), Vector2(-7, -7), Color("#f7d66d"), 1.0)
 	draw_set_transform(Vector2.ZERO)
 
 func _draw_training_dummy() -> void:
@@ -209,7 +211,7 @@ func _map_polygon(points: Array) -> PackedVector2Array:
 func _building_facades(feature: Dictionary) -> Array:
 	var points: Array = feature.points
 	var polygon := _map_polygon(points)
-	var offset: Array = exterior_layout.building_projection[feature.kind]
+	var offset: Array = feature.get("projection", exterior_layout.building_projection[feature.kind])
 	var direction := _map_point(offset)
 	var winding := -1.0 if Geometry2D.is_polygon_clockwise(polygon) else 1.0
 	var faces := []
