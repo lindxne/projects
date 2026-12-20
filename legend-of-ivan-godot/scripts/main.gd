@@ -5,6 +5,7 @@ const INTERIOR_SIZE := Vector2(384, 256)
 const INTERIOR_DOOR := Vector2(192, 228)
 const INTERIOR_SPAWN := Vector2(192, 207)
 const PICKUP_DISTANCE := 26.0
+const CHEST_PICKUP_DISTANCE := 34.0
 const PICKUP_PRESENTATION_TIME := 1.4
 const EXTERIOR_ZOOM_MIN := 0.75
 const EXTERIOR_ZOOM_MAX := 1.5
@@ -67,7 +68,7 @@ func _process(delta: float) -> void:
 		if player.position.distance_to(microphone_pickup_position) < PICKUP_DISTANCE:
 			_collect_microphone()
 	if not inside and chest_unlocked and not chest_opened and not pickup_presenting:
-		if player.position.distance_to(chest_position) < PICKUP_DISTANCE:
+		if player.position.distance_to(chest_position) < CHEST_PICKUP_DISTANCE:
 			_open_armor_chest()
 
 	var move_input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
