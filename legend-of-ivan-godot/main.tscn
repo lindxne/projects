@@ -28,3 +28,12 @@ shape = SubResource("PlayerShape")
 position = Vector2(0, -70)
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
+
+[node name="FadeLayer" type="CanvasLayer" parent="."]
+layer = 100
+
+[node name="FadeRect" type="ColorRect" parent="FadeLayer"]
+offset_right = 768.0
+offset_bottom = 512.0
+mouse_filter = 2
+color = Color(0.04, 0.035, 0.06, 0)

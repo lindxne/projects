@@ -47,6 +47,7 @@ func _process(delta: float) -> void:
 	dummy_flash = maxf(dummy_flash - delta, 0.0)
 	help_left = maxf(help_left - delta, 0.0)
 	nearby_door = _is_near_active_door()
+	$FadeLayer/FadeRect.color.a = fade_amount
 	if not inside and not microphone_collected and not pickup_presenting:
 		if player.position.distance_to(MICROPHONE_PICKUP_POSITION) < PICKUP_DISTANCE:
 			_collect_microphone()
@@ -82,11 +83,6 @@ func _draw() -> void:
 		_draw_training_dummy()
 		_draw_microphone_pickup()
 	_draw_ui()
-	if fade_amount > 0.0:
-		var camera: Camera2D = player.get_node("Camera2D")
-		var view_size := VIEWPORT_SIZE / camera.zoom.x
-		var camera_pos := camera.get_screen_center_position() - view_size * 0.5
-		draw_rect(Rect2(camera_pos, view_size), Color(0.04, 0.035, 0.06, fade_amount))
 
 func _draw_microphone_pickup() -> void:
 	if microphone_collected:
