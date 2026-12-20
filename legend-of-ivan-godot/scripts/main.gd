@@ -1,9 +1,11 @@
 extends Node2D
 
-const WORLD_SIZE := Vector2(768, 512)
-const EXTERIOR_DOOR := Vector2(304, 226)
+const VIEWPORT_SIZE := Vector2(768, 512)
+const EXTERIOR_SIZE := Vector2(1536, 1024)
+const INTERIOR_SIZE := Vector2(768, 512)
+const EXTERIOR_DOOR := Vector2(840, 660)
 const INTERIOR_DOOR := Vector2(384, 442)
-const DUMMY_POSITION := Vector2(552, 336)
+const DUMMY_POSITION := Vector2(1010, 720)
 const EXTERIOR_TEXTURE := preload("res://assets/mira-exterior.png")
 const INTERIOR_TEXTURE := preload("res://assets/mira-interior.png")
 
@@ -20,7 +22,7 @@ func _ready() -> void:
 	player = $Player
 	player.microphone_swung.connect(_on_microphone_swung)
 	_build_exterior_collision()
-	_set_camera_limits()
+	_set_camera_limits(EXTERIOR_SIZE)
 	queue_redraw()
 	if "--smoke" in OS.get_cmdline_user_args():
 		_run_smoke.call_deferred()
@@ -40,7 +42,8 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var texture := INTERIOR_TEXTURE if inside else EXTERIOR_TEXTURE
-	draw_texture_rect(texture, Rect2(Vector2.ZERO, WORLD_SIZE), false)
+	var size := INTERIOR_SIZE if inside else EXTERIOR_SIZE
+	draw_texture_rect(texture, Rect2(Vector2.ZERO, size), false)
 	if not inside:
 		_draw_training_dummy()
 	_draw_ui()
@@ -61,7 +64,7 @@ func _draw_training_dummy() -> void:
 
 func _draw_ui() -> void:
 	var camera: Camera2D = player.get_node("Camera2D")
-	var camera_pos := camera.get_screen_center_position() - WORLD_SIZE * 0.5
+	var camera_pos := camera.get_screen_center_position() - VIEWPORT_SIZE * 0.5
 	var panel := Rect2(camera_pos + Vector2(18, 18), Vector2(318, 58))
 	draw_rect(panel, Color(0.04, 0.055, 0.06, 0.88))
 	draw_rect(Rect2(panel.position, Vector2(5, panel.size.y)), Color("#d3a94f"))
@@ -81,19 +84,21 @@ func _draw_ui() -> void:
 
 func _build_exterior_collision() -> void:
 	_clear_solids()
-	_add_solid(Rect2(0, 0, 425, 205), "Mira17A")
-	_add_solid(Rect2(252, 180, 105, 48), "Mira17Entrance")
-	_add_solid(Rect2(574, 0, 194, 266), "Mira17")
-	_add_solid(Rect2(0, 455, 170, 57), "SouthBuilding")
-	_add_solid(Rect2(486, 410, 172, 102), "SouthBirches")
-	_add_world_bounds()
+	_add_solid(Rect2(480, 335, 174, 55), "Mira17ATop")
+	_add_solid(Rect2(480, 335, 56, 200), "Mira17ASide")
+	_add_solid(Rect2(730, 450, 58, 212), "Mira17Side")
+	_add_solid(Rect2(730, 600, 198, 62), "Mira17Bottom")
+	_add_solid(Rect2(815, 335, 120, 48), "NorthApartment")
+	_add_solid(Rect2(955, 445, 118, 48), "EastApartment")
+	_add_solid(Rect2(1138, 360, 64, 170), "EastTower")
+	_add_world_bounds(EXTERIOR_SIZE)
 
 func _build_interior_collision() -> void:
 	_clear_solids()
-	_add_solid(Rect2(0, 0, WORLD_SIZE.x, 58), "NorthWall")
-	_add_solid(Rect2(0, 0, 54, WORLD_SIZE.y), "WestWall")
-	_add_solid(Rect2(714, 0, 54, WORLD_SIZE.y), "EastWall")
-	_add_solid(Rect2(0, 470, WORLD_SIZE.x, 42), "SouthWall")
+	_add_solid(Rect2(0, 0, INTERIOR_SIZE.x, 58), "NorthWall")
+	_add_solid(Rect2(0, 0, 54, INTERIOR_SIZE.y), "WestWall")
+	_add_solid(Rect2(714, 0, 54, INTERIOR_SIZE.y), "EastWall")
+	_add_solid(Rect2(0, 470, INTERIOR_SIZE.x, 42), "SouthWall")
 	_add_solid(Rect2(285, 0, 228, 190), "Stairs")
 	_add_solid(Rect2(92, 70, 195, 112), "Mailboxes")
 	_add_solid(Rect2(585, 62, 128, 150), "RadiatorAndPlant")
@@ -112,11 +117,11 @@ func _add_solid(rect: Rect2, node_name: String) -> void:
 	add_child(body)
 	solids.append(body)
 
-func _add_world_bounds() -> void:
-	_add_solid(Rect2(-20, -20, WORLD_SIZE.x + 40, 20), "NorthBound")
-	_add_solid(Rect2(-20, WORLD_SIZE.y, WORLD_SIZE.x + 40, 20), "SouthBound")
-	_add_solid(Rect2(-20, 0, 20, WORLD_SIZE.y), "WestBound")
-	_add_solid(Rect2(WORLD_SIZE.x, 0, 20, WORLD_SIZE.y), "EastBound")
+func _add_world_bounds(size: Vector2) -> void:
+	_add_solid(Rect2(-20, -20, size.x + 40, 20), "NorthBound")
+	_add_solid(Rect2(-20, size.y, size.x + 40, 20), "SouthBound")
+	_add_solid(Rect2(-20, 0, 20, size.y), "WestBound")
+	_add_solid(Rect2(size.x, 0, 20, size.y), "EastBound")
 
 func _clear_solids() -> void:
 	for body in solids:
@@ -132,6 +137,8 @@ func _enter_building() -> void:
 	inside = true
 	_build_interior_collision()
 	player.position = Vector2(384, 426)
+	player.get_node("Sprite2D").scale = Vector2(1.45, 1.45)
+	_set_camera_limits(INTERIOR_SIZE)
 	message = "Подъезд Мира, 17"
 	message_left = 2.0
 	queue_redraw()
@@ -139,15 +146,17 @@ func _enter_building() -> void:
 func _leave_building() -> void:
 	inside = false
 	_build_exterior_collision()
-	player.position = Vector2(304, 258)
+	player.position = Vector2(840, 705)
+	player.get_node("Sprite2D").scale = Vector2.ONE
+	_set_camera_limits(EXTERIOR_SIZE)
 	queue_redraw()
 
-func _set_camera_limits() -> void:
+func _set_camera_limits(size: Vector2) -> void:
 	var camera: Camera2D = player.get_node("Camera2D")
 	camera.limit_left = 0
 	camera.limit_top = 0
-	camera.limit_right = int(WORLD_SIZE.x)
-	camera.limit_bottom = int(WORLD_SIZE.y)
+	camera.limit_right = int(size.x)
+	camera.limit_bottom = int(size.y)
 	camera.reset_smoothing()
 
 func _on_microphone_swung(origin: Vector2, direction: Vector2) -> void:
@@ -182,7 +191,7 @@ func _run_smoke() -> void:
 		return
 
 	for hit in range(3):
-		_on_microphone_swung(Vector2(508, 336), Vector2.RIGHT)
+		_on_microphone_swung(Vector2(966, 720), Vector2.RIGHT)
 	if dummy_health != 0:
 		push_error("Smoke failed: microphone combat")
 		get_tree().quit(1)
