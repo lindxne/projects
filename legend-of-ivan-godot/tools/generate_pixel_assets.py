@@ -27,15 +27,16 @@ SAND = "#ecc990"
 CLAY = "#cfa470"
 
 
-def draw_mira_court(image):
-    draw = ImageDraw.Draw(image)
-    rng = Random(171)
-    draw.rounded_rectangle((259, 117, 313, 201), radius=4, fill=CLAY)
-    draw.rounded_rectangle((259, 117, 313, 199), radius=4, fill=SAND)
-    for y in range(119, 200, 3):
-        for x in range(261 + (y // 3 % 2) * 2, 312, 5):
-            draw.line((x, y, min(x + 2, 311), y), fill=rng.choice(("#f5d99f", "#e3bd84", SAND)))
-    for x, y in ((264, 124), (289, 124), (264, 163), (289, 163)):
+def draw_mira_court(image, center):
+    patch = Image.new("RGBA", (55, 85))
+    draw = ImageDraw.Draw(patch)
+    rng = Random(54)
+    draw.rounded_rectangle((0, 0, 54, 84), radius=4, fill=CLAY)
+    draw.rounded_rectangle((0, 0, 54, 82), radius=4, fill=SAND)
+    for y in range(2, 83, 3):
+        for x in range(2 + (y // 3 % 2) * 2, 53, 5):
+            draw.line((x, y, min(x + 2, 52), y), fill=rng.choice(("#f5d99f", "#e3bd84", SAND)))
+    for x, y in ((5, 7), (30, 7), (5, 46), (30, 46)):
         draw.rounded_rectangle((x, y, x + 20, y + 30), radius=3, fill=LEAF)
         draw.rounded_rectangle((x, y, x + 20, y + 28), radius=3, fill=GRASS)
         draw.rounded_rectangle((x + 1, y + 3, x + 19, y + 26), radius=3, fill="#f4d58a")
@@ -44,45 +45,100 @@ def draw_mira_court(image):
             draw.point((x + dx, y + dy), fill=CREAM)
 
     blue, dark_blue, red = "#638fa0", "#35536b", "#ab4d50"
-    for x in (266, 280):
-        draw.line([(x, 147), (x + 2, 131), (x + 4, 146)], fill=dark_blue, width=2)
-        draw.line((x, 145, x + 2, 131), fill=blue)
-    draw.line((266, 131, 282, 131), fill=red, width=2)
-    for x in (270, 277):
-        draw.line((x, 132, x, 140), fill=dark_blue)
-        draw.line((x - 1, 140, x + 2, 140), fill="#82354d", width=2)
+    for x in (7, 21):
+        draw.line([(x, 30), (x + 2, 14), (x + 4, 29)], fill=dark_blue, width=2)
+        draw.line((x, 28, x + 2, 14), fill=blue)
+    draw.line((7, 14, 23, 14), fill=red, width=2)
+    for x in (11, 18):
+        draw.line((x, 15, x, 23), fill=dark_blue)
+        draw.line((x - 1, 23, x + 2, 23), fill="#82354d", width=2)
 
-    for x in (291, 296):
-        draw.line((x, 145, x, 131), fill=red, width=2)
-    for y in range(135, 145, 3):
-        draw.line((291, y, 296, y), fill=CLAY)
-    draw.polygon([(295, 129), (300, 129), (303, 138), (308, 145), (308, 148),
-                  (303, 148), (298, 142)], fill=dark_blue)
-    draw.line([(297, 130), (300, 138), (306, 146)], fill=blue, width=3)
-    draw.line([(296, 130), (299, 138), (305, 146)], fill="#a4c4be")
+    for x in (32, 37):
+        draw.line((x, 28, x, 14), fill=red, width=2)
+    for y in range(18, 28, 3):
+        draw.line((32, y, 37, y), fill=CLAY)
+    draw.polygon([(36, 12), (41, 12), (44, 21), (49, 28), (49, 31),
+                  (44, 31), (39, 25)], fill=dark_blue)
+    draw.line([(38, 13), (41, 21), (47, 29)], fill=blue, width=3)
+    draw.line([(37, 13), (40, 21), (46, 29)], fill="#a4c4be")
 
-    for x in (266, 279):
-        draw.line([(x, 187), (x, 172), (x + 3, 168), (x + 3, 183)], fill=dark_blue, width=2)
-        draw.line((x + 1, 171, x + 1, 185), fill=blue)
-    for y in range(172, 186, 3):
-        draw.line((267, y, 278, y), fill="#c7774d")
-        draw.point((268, y), fill=CREAM)
-    draw.line([(266, 172), (279, 172), (282, 168), (269, 168), (266, 172)], fill=blue, width=2)
+    for x in (7, 20):
+        draw.line([(x, 70), (x, 55), (x + 3, 51), (x + 3, 66)], fill=dark_blue, width=2)
+        draw.line((x + 1, 54, x + 1, 68), fill=blue)
+    for y in range(55, 69, 3):
+        draw.line((8, y, 19, y), fill="#c7774d")
+        draw.point((9, y), fill=CREAM)
+    draw.line([(7, 55), (20, 55), (23, 51), (10, 51), (7, 55)], fill=blue, width=2)
 
-    draw.line((299, 174, 299, 187), fill="#82354d", width=2)
-    draw.rectangle((293, 168, 305, 174), fill="#82354d")
-    draw.rectangle((294, 169, 304, 172), fill=CREAM)
-    draw.rectangle((298, 171, 301, 173), outline=red)
-    draw.ellipse((297, 173, 302, 176), outline=red)
-    draw.line((298, 177, 301, 177), fill=CREAM)
+    draw.line((40, 57, 40, 70), fill="#82354d", width=2)
+    draw.rectangle((34, 51, 46, 57), fill="#82354d")
+    draw.rectangle((35, 52, 45, 55), fill=CREAM)
+    draw.rectangle((39, 54, 42, 56), outline=red)
+    draw.ellipse((38, 56, 43, 59), outline=red)
+    draw.line((39, 60, 42, 60), fill=CREAM)
+
+    image.paste(patch, (center[0] - patch.width // 2, center[1] - patch.height // 2), patch)
 
 
-def draw_map_building(image, feature, markers):
+def draw_building_facades(tile, points, projection, apartment, mira, eave):
+    draw = ImageDraw.Draw(tile)
+    dx, dy = projection
+    edges = list(zip(points, points[1:] + points[:1]))
+    winding = 1 if sum(ax * by - bx * ay for (ax, ay), (bx, by) in edges) > 0 else -1
+    for (ax, ay), (bx, by) in sorted(edges, key=lambda edge: max(p[1] for p in edge)):
+        if ((bx - ax) * dy - (by - ay) * dx) * winding >= 0:
+            continue
+
+        def face(u0, v0, u1, v1, color):
+            draw.polygon([(ax + (bx - ax) * u + dx * v, ay + (by - ay) * u + dy * v)
+                          for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))], fill=color)
+
+        side = ax == bx
+        face(0, 0, 1, 1, "#b98459" if side else "#f6d48a" if mira else "#efc58d")
+        face(0, 0, 1, .09, eave)
+        face(0, .09, 1, .13, "#cb985e")
+        face(0, .89, 1, 1, "#945e4c")
+        face(0, .92, 1, .96, "#b98459")
+        if side:
+            for row in range(5 if apartment else 1):
+                top = .18 + row * .14
+                face(.12, top, .88, top + .05, "#a87653")
+            continue
+
+        span = abs(bx - ax)
+        bays = max(1, span // (12 if apartment else 10))
+        for bay in range(bays):
+            left, right = bay / bays, (bay + 1) / bays
+            width = right - left
+            balcony = apartment and bay % 3 != 1
+            if mira and not balcony:
+                face(left + width * .12, .15, right - width * .12, .88, "#e7a85e")
+            for row in range(5 if apartment else 1):
+                top = (5 + row * 5) / dy if apartment else .30
+                window_left, window_right = left + width * .23, right - width * .22
+                face(window_left, top, window_right, top + 3 / dy, "#35536b")
+                face(window_left, top, window_right, top, "#a4c4be")
+                mid = (window_left + window_right) * .5
+                face(mid, top, mid, top + 3 / dy, "#638fa0")
+                if balcony:
+                    face(left + width * .10, top + 3 / dy, right - width * .10, top + 4 / dy,
+                         "#82354d" if mira else eave)
+                    face(left + width * .13, top + 4 / dy, right - width * .12, top + 4 / dy, "#d89163")
+            if (not apartment and bay == bays // 2) or (apartment and bay % 5 == 2):
+                top = .76 if apartment else .49
+                face(left + width * .24, top, right - width * .24, 1, "#64424b")
+                face(left + width * .15, top, right - width * .13, top + .06, eave)
+                face(left + width * .17, top, right - width * .15, top, "#d89163")
+                face(left + width * .17, .98, right - width * .15, 1, CREAM)
+
+
+def draw_map_building(image, feature, markers, projection):
     points = feature["points"]
     left, top = min(x for x, _ in points) - 6, min(y for _, y in points) - 12
-    size = max(x for x, _ in points) - left + 12, max(y for _, y in points) - top + 16
-    base = Image.new("L", size)
-    ImageDraw.Draw(base).polygon([(x - left, y - top) for x, y in points], fill=255)
+    size = max(x for x, _ in points) - left + projection[0] + 12, max(y for _, y in points) - top + projection[1] + 12
+    local = [(x - left, y - top) for x, y in points]
+    roof = Image.new("L", size)
+    ImageDraw.Draw(roof).polygon(local, fill=255)
     width, height = size
     building_id = feature["id"]
     mira = building_id == 238903169
@@ -96,34 +152,13 @@ def draw_map_building(image, feature, markers):
     )
     style = {238903169: 0, 83702985: 3, 83702974: 1, 975114420: 1, 469633894: 2}
     edge, shade, middle, sun = roofs[style.get(building_id, building_id % len(roofs))]
-    wall = "#f4d58a" if mira else SAND
-    elevation = (10 if mira else 8) if apartment else 5
-    roof = Image.new("L", size)
-    roof.paste(base, (0, -elevation))
     tile = Image.new("RGBA", size)
     shadow = Image.new("L", size)
-    shadow.paste(base, (4, 5))
+    shadow.paste(roof, (projection[0] + 4, projection[1] + 5))
     tile.paste("#527b48", mask=shadow)
+    draw_building_facades(tile, local, projection, apartment, mira, edge)
     draw = ImageDraw.Draw(tile)
     pixels = roof.load()
-
-    for y in range(1, height - elevation - 2):
-        for x in range(1, width - 1):
-            if not pixels[x, y] or pixels[x, y + 1]:
-                continue
-            inset = x % (14 if apartment else 11)
-            for row in range(1, elevation + 3):
-                tone = wall if inset < 10 else "#bb8960"
-                if row in (1, elevation + 2):
-                    tone = edge if row == 1 else "#bb8960"
-                elif apartment and 2 <= inset <= 8:
-                    if row in (2, 5, 8):
-                        tone = "#a4c4be" if inset in (2, 5, 8) else "#53778a"
-                    elif row in (3, 6, 9):
-                        tone = "#82354d" if mira else edge
-                elif not apartment and 3 <= row <= 5 and 3 <= inset <= 5:
-                    tone = "#53778a"
-                draw.point((x, y + row), fill=tone)
 
     tile.paste(edge, mask=roof.filter(ImageFilter.MaxFilter(3)))
     for y in range(1, height - 1):
@@ -144,13 +179,13 @@ def draw_map_building(image, feature, markers):
             tone = (sun, middle, middle, shade)[direction]
             if ridge:
                 tone = sun
-            elif depth % 4 == 1 or (depth % 4 == 2 and (x + y + depth * 2) % 9 == 0):
+            elif depth % 5 == 1 or (depth % 5 in (2, 3) and (x + y + depth * 2) % 12 == 0):
                 tone = (middle, shade, shade, edge)[direction]
             draw.point((x, y), fill=tone)
 
     if church or mira or not apartment:
         x0, y0, x1, y1 = roof.getbbox()
-        for x in range(x0 + 4, x1 - 2, 14 if mira else width):
+        for x in range(x0 + 7, x1 - 5, 21 if mira else width):
             candidates = [y for y in range(y0 + 3, y1 - 2)
                           if all(pixels[x + dx, y + dy]
                                  for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2)))]
@@ -168,26 +203,10 @@ def draw_map_building(image, feature, markers):
                 draw.rectangle((x - 1, y - 5, x + 2, y), fill=shade)
                 draw.line((x - 1, y - 4, x - 1, y - 1), fill=sun)
                 draw.line((x - 2, y - 5, x + 2, y - 5), fill=CREAM)
-
-    if mira:
-        for world_x in (272, 294):
-            x = world_x - left
-            y = max(y for y in range(height) if pixels[x, y])
-            draw.rectangle((x - 1, y + 7, x + 2, y + elevation + 1), fill=edge)
-            draw.polygon([(x - 4, y + 7), (x - 3, y + 5), (x + 3, y + 5), (x + 4, y + 7)],
-                         fill="#82354d")
-            draw.line((x - 3, y + 5, x + 3, y + 5), fill=sun)
-
-    if not apartment and not church:
-        x0, _, x1, _ = roof.getbbox()
-        x = (x0 + x1) // 2
-        y = max(y for y in range(height) if pixels[x, y])
-        draw.rectangle((x - 1, y + 2, x + 2, y + elevation + 1), fill=edge)
-        draw.point((x + 1, y + elevation), fill=CREAM)
-
-    for name, (x, y) in markers.items():
-        if name != "door":
-            draw.ellipse((x - left - 4, y - top - 5, x - left + 4, y - top + 4), fill=(0, 0, 0, 0))
+                if mira and all(pixels[x + dx, y + 9] for dx in (-4, 4)):
+                    draw.polygon([(x - 4, y + 12), (x, y + 6), (x + 4, y + 12)], fill=edge)
+                    draw.polygon([(x - 3, y + 11), (x, y + 7), (x + 3, y + 11)], fill=CREAM)
+                    draw.rectangle((x - 1, y + 9, x + 1, y + 11), fill="#35536b")
     image.paste(tile, (left, top), tile)
     if building_id == 83702985:
         x, y = markers["door"]
@@ -224,15 +243,8 @@ def draw_tree(draw, x, y, radius, forest=False):
 
 def draw_ground(image, rng):
     draw = ImageDraw.Draw(image)
-    for x, y, rx, ry in ((94, 63, 45, 24), (150, 117, 35, 20), (186, 126, 32, 17),
-                         (105, 134, 27, 14), (213, 201, 25, 14), (384, 211, 15, 24),
-                         (390, 139, 21, 15), (283, 54, 24, 11)):
-        for dx, dy, shape in ((-8, 1, 0.8), (0, 0, 1), (7, 3, 0.9), (16, 7, 0.5)):
-            w, h = int(rx * shape), int(ry * shape)
-            draw.ellipse((x - w + dx, y - h + dy, x + w + dx, y + h + dy),
-                         fill=GRASS_SHADE)
-    for y in range(9, image.height, 12):
-        for x in range(9, image.width, 12):
+    for y in range(9, image.height, 16):
+        for x in range(9, image.width, 16):
             if rng.randrange(4) == 0:
                 continue
             px, py = x + rng.randrange(-5, 6), y + rng.randrange(-5, 6)
@@ -242,10 +254,10 @@ def draw_ground(image, rng):
 
 def draw_roads(image, roads, rng):
     groups = [
-        ({"path", "footway", "steps"}, 3, CLAY, SAND, CREAM),
-        ({"service", "track", "living_street"}, 6, CLAY, "#e3bd84", SAND),
-        ({"residential", "unclassified"}, 8, SAND, "#aaa199", "#c5b7a3"),
-        ({"secondary", "trunk", "tertiary"}, 10, SAND, "#aaa199", "#c5b7a3"),
+        ({"path", "footway", "steps"}, 4, CLAY, SAND, CREAM),
+        ({"service", "track", "living_street"}, 9, CLAY, "#dec090", SAND),
+        ({"residential", "unclassified"}, 12, SAND, "#aaa199", "#c5b7a3"),
+        ({"secondary", "trunk", "tertiary"}, 18, SAND, "#aaa199", "#c5b7a3"),
     ]
     draw = ImageDraw.Draw(image)
     for kinds, width, curb, surface, fleck in groups:
@@ -253,9 +265,9 @@ def draw_roads(image, roads, rng):
         mask = Image.new("L", image.size)
         painter = ImageDraw.Draw(mask)
         for points in paths:
-            if width >= 8:
+            if width >= 12:
                 draw.line(points, fill=CLAY, width=width + 6, joint="curve")
-            draw.line(points, fill=curb, width=width + (4 if width >= 8 else 3), joint="curve")
+            draw.line(points, fill=curb, width=width + (4 if width >= 12 else 2), joint="curve")
             painter.line(points, fill=255, width=width, joint="curve")
         image.paste(surface, mask=mask)
         for y in range(0, image.height, 3):
@@ -265,7 +277,7 @@ def draw_roads(image, roads, rng):
                     draw.point((px, py), fill=fleck)
                     if width > 5 and mask.getpixel((px + 1, py)):
                         draw.point((px + 1, py), fill=fleck)
-        if width >= 8:
+        if width >= 12:
             for points in paths:
                 for (x, y), (nx, ny) in zip(points, points[1:]):
                     length = max(abs(nx - x), abs(ny - y))
@@ -276,82 +288,30 @@ def draw_roads(image, roads, rng):
                                   fill="#ded0aa")
 
 
-def draw_world_details(image):
+def draw_world_details(image, layout):
     draw = ImageDraw.Draw(image)
-    rng = Random(535)
-
-    def shrub(x, y):
-        draw.ellipse((x - 4, y - 2, x + 5, y + 2), fill="#588744")
-        draw.ellipse((x - 5, y - 5, x + 4, y + 1), fill=LEAF_DARK)
-        draw.ellipse((x - 4, y - 5, x + 3, y), fill=LEAF)
-        draw.line((x - 3, y - 3, x, y - 4), fill=LEAF_LIGHT)
-
-    def flowers(x, y, color):
-        for dx, dy in ((-4, 1), (0, -2), (3, 2), (5, -1)):
-            px, py = x + dx, y + dy
-            draw.line((px, py, px + 1, py + 3), fill=LEAF_DARK)
-            draw.line((px - 1, py, px + 1, py), fill=color)
-            draw.point((px, py - 1), fill=CREAM)
-
-    for x, y in ((42, 56), (71, 53), (111, 53), (72, 101), (135, 124),
-                 (159, 101), (208, 92), (230, 143), (222, 205), (270, 205),
-                 (314, 183), (358, 167), (386, 133), (440, 141), (385, 214)):
-        for dx in (-5, 2, 8):
-            shrub(x + dx, y + rng.randrange(-2, 3))
-
-    for x, y, color in ((47, 61, "#e57c78"), (79, 61, "#f4d57a"), (106, 61, "#e57c78"),
-                        (98, 111, "#f4d57a"), (139, 105, "#e57c78"), (158, 138, "#f4d57a"),
-                        (160, 153, "#e57c78"), (185, 110, "#e57c78"), (204, 115, "#f4d57a"),
-                        (234, 186, "#f4d57a"), (271, 207, "#e57c78"), (319, 192, "#e57c78"),
-                        (362, 175, "#f4d57a"), (393, 210, "#e57c78"), (432, 126, "#f4d57a"),
-                        (256, 53, "#9ab7b9"), (280, 49, "#f4d57a"), (298, 56, "#e57c78"),
-                        (175, 40, "#f4d57a"), (205, 47, "#9ab7b9")):
-        flowers(x, y, color)
-
-    for start, end in (((47, 43), (49, 56)), ((73, 46), (73, 60)),
-                       ((103, 49), (105, 60)), ((103, 106), (99, 111)),
-                       ((127, 110), (127, 118))):
-        draw.line((start, end), fill=CLAY, width=5)
-        draw.line((start, end), fill=SAND, width=3)
-
-    for x0, y, x1 in ((34, 52, 47), (53, 52, 66), (76, 53, 100), (109, 53, 119), (103, 113, 122),
-                      (137, 121, 153), (165, 180, 194), (200, 180, 216), (362, 184, 384)):
-        draw.line((x0, y, x1, y), fill="#995242", width=4)
-        draw.line((x0, y - 2, x1, y - 2), fill=CLAY)
-        for x in range(x0, x1 + 1, 6):
-            draw.rectangle((x, y - 4, x + 1, y + 2), fill="#995242")
-            draw.point((x, y - 4), fill=CREAM)
-
-    for x, y, color in ((324, 89, "#ab4d50"), (372, 94, "#638fa0"),
-                        (408, 88, "#c7774d"), (274, 222, "#ab4d50")):
-        draw.ellipse((x - 1, y, x + 12, y + 6), fill=CLAY)
-        draw.rounded_rectangle((x, y - 2, x + 11, y + 4), radius=2, fill=INK)
-        draw.rounded_rectangle((x, y - 3, x + 11, y + 2), radius=2, fill=color)
-        draw.rectangle((x + 3, y - 2, x + 8, y), fill="#416f87")
-        draw.line((x + 4, y - 2, x + 7, y - 2), fill="#a4c4be")
-        draw.point((x + 10, y), fill=CREAM)
-
-    for x, y in ((317, 137), (333, 187), (369, 147), (436, 127), (367, 226)):
-        draw.ellipse((x - 2, y - 1, x + 5, y + 2), fill="#588744")
-        draw.line((x, y - 12, x, y), fill=LEAF_DARK, width=2)
-        draw.ellipse((x - 3, y - 15, x + 3, y - 9), fill="#995242")
-        draw.ellipse((x - 2, y - 14, x + 2, y - 10), fill=CREAM)
-
-    for x, y in ((257, 207), (308, 195), (356, 162), (148, 127)):
-        draw.rectangle((x + 1, y - 1, x + 11, y + 4), fill="#588744")
-        draw.line((x + 1, y, x + 1, y + 3), fill="#64424b")
-        draw.line((x + 9, y, x + 9, y + 3), fill="#64424b")
-        draw.rectangle((x, y - 4, x + 10, y), fill="#995242")
-        draw.line((x, y - 4, x + 10, y - 4), fill=CLAY)
-        draw.line((x, y - 1, x + 10, y - 1), fill=SAND)
-
-    for x, y, radius in ((30, 44, 9), (59, 73, 11), (92, 71, 9), (121, 53, 10),
-                         (139, 79, 11), (151, 91, 8), (179, 106, 11), (201, 133, 10),
-                         (214, 135, 8), (161, 160, 10), (183, 166, 11), (198, 191, 10),
-                         (220, 185, 8), (224, 218, 11), (246, 215, 8), (295, 242, 10),
-                         (325, 250, 11), (338, 263, 9), (389, 235, 10), (397, 147, 9),
-                         (444, 150, 8), (427, 285, 10), (279, 51, 8)):
+    for x, y, radius in ((104, 111, 13), (131, 160, 16), (205, 173, 16), (292, 173, 13),
+                         (360, 183, 11), (403, 156, 17), (424, 178, 12),
+                         (231, 284, 12), (300, 278, 15), (364, 340, 13),
+                         (472, 124, 16), (597, 128, 12), (550, 260, 15),
+                         (666, 281, 11), (769, 157, 15), (1043, 102, 13)):
         draw_tree(draw, x, y, radius)
+    x, y = layout["art_anchors"]["playground"]
+    for dx, dy in ((-31, -28), (34, 28)):
+        px, py = x + dx, y + dy
+        draw.ellipse((px - 3, py, px + 5, py + 2), fill="#588744")
+        draw.line((px, py - 12, px, py), fill=LEAF_DARK, width=2)
+        draw.ellipse((px - 3, py - 15, px + 3, py - 9), fill="#995242")
+        draw.ellipse((px - 2, py - 14, px + 2, py - 10), fill=CREAM)
+    draw.rectangle((x + 20, y + 43, x + 32, y + 47), fill="#995242")
+    draw.line((x + 20, y + 43, x + 32, y + 43), fill=CLAY)
+    for leg in (x + 22, x + 30):
+        draw.line((leg, y + 47, leg, y + 49), fill="#64424b")
+    for px, py, body in ((972, 152, "#ab4d50"), (1010, 152, "#638fa0"), (914, 487, "#82354d")):
+        draw.rounded_rectangle((px, py, px + 12, py + 6), radius=2, fill="#527b48")
+        draw.rounded_rectangle((px, py - 2, px + 12, py + 4), radius=2, fill=body)
+        draw.rectangle((px + 3, py - 1, px + 8, py + 1), fill="#35536b")
+        draw.line((px + 4, py - 1, px + 7, py - 1), fill="#a4c4be")
 
 
 def make_exterior():
@@ -361,10 +321,10 @@ def make_exterior():
     image = Image.new("RGB", size, GRASS)
     draw_ground(image, rng)
     draw_roads(image, layout["roads"], rng)
-    draw_mira_court(image)
-    draw_world_details(image)
+    draw_mira_court(image, layout["art_anchors"]["playground"])
+    draw_world_details(image, layout)
     for building in sorted(layout["buildings"], key=lambda item: max(y for _, y in item["points"])):
-        draw_map_building(image, building, layout["markers"])
+        draw_map_building(image, building, layout["markers"], layout["building_projection"][building["kind"]])
 
     mask = Image.new("L", size)
     ImageDraw.Draw(mask).polygon([tuple(point) for point in layout["boundary"]], fill=255)

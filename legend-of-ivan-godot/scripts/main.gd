@@ -190,6 +190,8 @@ func _build_exterior_collision() -> void:
 	_clear_solids()
 	for feature: Dictionary in exterior_layout.buildings:
 		_add_map_polygon(feature.points, "OSM%d" % int(feature.id), CollisionPolygon2D.BUILD_SOLIDS)
+		for face: Array in _building_facades(feature):
+			_add_map_polygon(face, "Facade%d" % int(feature.id), CollisionPolygon2D.BUILD_SOLIDS)
 	_add_solid(Rect2(chest_position - Vector2(15, 10), Vector2(30, 22)), "RewardChest")
 	_add_map_polygon(exterior_layout.boundary, "SliceBoundary", CollisionPolygon2D.BUILD_SEGMENTS)
 	_add_world_bounds(exterior_size)
@@ -202,6 +204,22 @@ func _map_polygon(points: Array) -> PackedVector2Array:
 	for point: Array in points:
 		polygon.append(_map_point(point))
 	return polygon
+
+func _building_facades(feature: Dictionary) -> Array:
+	var points: Array = feature.points
+	var polygon := _map_polygon(points)
+	var offset: Array = exterior_layout.building_projection[feature.kind]
+	var direction := _map_point(offset)
+	var winding := -1.0 if Geometry2D.is_polygon_clockwise(polygon) else 1.0
+	var faces := []
+	for i in points.size():
+		var next := (i + 1) % points.size()
+		if (polygon[next] - polygon[i]).cross(direction) * winding >= 0:
+			continue
+		var a: Array = points[i]
+		var b: Array = points[next]
+		faces.append([a, b, [b[0] + offset[0], b[1] + offset[1]], [a[0] + offset[0], a[1] + offset[1]]])
+	return faces
 
 func _add_map_polygon(points: Array, body_name: String, mode: CollisionPolygon2D.BuildMode) -> void:
 	var body := StaticBody2D.new()
@@ -345,11 +363,43 @@ func draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 		points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
 	draw_colored_polygon(points, color)
 
+func _smoke_approach_door(action: StringName) -> void:
+	Input.action_press(action)
+	for frame in range(90):
+		await get_tree().physics_frame
+		if transitioning:
+			break
+	Input.action_release(action)
+	while transitioning:
+		await get_tree().process_frame
+
+func _is_grid_aligned(points: Array, closed: bool) -> bool:
+	var grid := int(exterior_layout.terrain_grid)
+	var previous := _map_point(points[-1 if closed else 0])
+	for point: Array in points:
+		var position := _map_point(point)
+		if int(position.x) % grid != 0 or int(position.y) % grid != 0:
+			return false
+		if position.x != previous.x and position.y != previous.y:
+			return false
+		previous = position
+	return true
+
 func _run_smoke() -> void:
 	if EXTERIOR_TEXTURE.get_size() != exterior_size:
 		push_error("Smoke failed: exterior texture and geometry sizes differ")
 		get_tree().quit(1)
 		return
+	for building: Dictionary in exterior_layout.buildings:
+		if not _is_grid_aligned(building.points, true):
+			push_error("Smoke failed: building footprint off the terrain grid")
+			get_tree().quit(1)
+			return
+	for road: Dictionary in exterior_layout.roads:
+		if not _is_grid_aligned(road.points, false):
+			push_error("Smoke failed: road centerline off the terrain grid")
+			get_tree().quit(1)
+			return
 	var outline := _map_polygon(exterior_layout.boundary)
 	for label: Dictionary in exterior_layout.labels:
 		if not Geometry2D.is_point_in_polygon(_map_point(label.point), outline):
@@ -367,13 +417,26 @@ func _run_smoke() -> void:
 				push_error("Smoke failed: exterior marker inside a building footprint")
 				get_tree().quit(1)
 				return
-	_apply_location(true)
+			for face: Array in _building_facades(feature):
+				if Geometry2D.is_point_in_polygon(point, _map_polygon(face)):
+					push_error("Smoke failed: exterior marker inside a building façade")
+					get_tree().quit(1)
+					return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var facade_probe := PhysicsPointQueryParameters2D.new()
+	facade_probe.position = exterior_door - Vector2(0, 18)
+	if get_world_2d().direct_space_state.intersect_point(facade_probe).is_empty():
+		push_error("Smoke failed: the wall above the entrance has no collision")
+		get_tree().quit(1)
+		return
+	await _smoke_approach_door(&"move_up")
 	if not inside or player.position != INTERIOR_SPAWN:
 		push_error("Smoke failed: entering the building")
 		get_tree().quit(1)
 		return
 
-	_apply_location(false)
+	await _smoke_approach_door(&"move_down")
 	if inside or player.position != exterior_spawn:
 		push_error("Smoke failed: leaving the building")
 		get_tree().quit(1)
