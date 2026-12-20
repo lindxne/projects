@@ -256,7 +256,8 @@ func _build_exterior_collision() -> void:
 	for solid: Array in MIRA17_SOLIDS:
 		_add_solid(Rect2(mira17_screen_origin + solid[0], solid[1]), solid[2])
 	_add_solid(Rect2(chest_position - Vector2(15, 10), Vector2(30, 22)), "RewardChest")
-	_add_solid(Rect2(dummy_position + Vector2(-10, -2), Vector2(20, 12)), "TrainingDummy")
+	if dummy_health > 0:
+		_add_solid(Rect2(dummy_position + Vector2(-10, -2), Vector2(20, 12)), "TrainingDummy")
 	_add_map_polygon(exterior_layout.boundary, "SliceBoundary", CollisionPolygon2D.BUILD_SEGMENTS)
 	_add_world_bounds(exterior_size)
 
@@ -423,6 +424,7 @@ func _on_microphone_swung(origin: Vector2, direction: Vector2) -> void:
 		dummy_flash = 0.12
 		if dummy_health <= 0:
 			chest_unlocked = true
+			_build_exterior_collision()
 			message = "Манекен побеждён. Сундук разблокирован"
 		else:
 			message = "Микрофон: %d / 3 удара" % (3 - dummy_health)
