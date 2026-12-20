@@ -20,7 +20,11 @@
 
 ```bash
 python3 tools/generate_pixel_assets.py
+python3 tools/build_mira17_tiled_screen.py
+python3 tools/build_lindon_sprite.py
 ```
+
+Последние две команды собирают игровой двор Миры, 17 и спрайты из исходников в `art-source/`. Палитра спрайтов частично берётся из готового фона, поэтому фон собирается первым.
 
 ## Управление
 

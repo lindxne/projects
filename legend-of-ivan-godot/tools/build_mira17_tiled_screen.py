@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,23 +17,30 @@ OUTPUT = ROOT / "assets" / "mira17-tiled-screen.png"
 MAP = ROOT / "maps" / "mira17-screen.tmx"
 CANOPIES = ROOT / "assets" / "mira17-canopies.png"
 CANOPY_RECTS = [
-    (60, 30, 58, 55), (160, 70, 58, 55), (430, 72, 56, 53),
-    (106, 172, 60, 56), (52, 250, 72, 63), (424, 172, 66, 58),
-    (386, 254, 70, 64),
+    (58, 32, 58, 51), (157, 62, 62, 65), (424, 65, 66, 65),
+    (105, 169, 64, 60), (52, 243, 74, 68), (422, 170, 70, 63),
+    (379, 247, 79, 66),
 ]
 TILED = Path("/home/ubuntu/tools/tiled/Tiled-1.12.2.AppImage")
 
 TILE = 16
-NATIVE_SIZE = (512, 384)
-MAP_SIZE = (512, 384)
+SOURCE_CELL = 3
+NATIVE_SIZE = (512, 336)
+MAP_SIZE = NATIVE_SIZE
 MAP_TILES = (MAP_SIZE[0] // TILE, MAP_SIZE[1] // TILE)
-DOOR = (344, 73)
+DOOR = (345, 74)
+FACADE_BASE = 60
 ATLAS_COLUMNS = 16
 
 
 def clean_source() -> Image.Image:
     source = Image.open(SOURCE).convert("RGB")
-    native = source.resize(NATIVE_SIZE, Image.Resampling.NEAREST)
+    # This source has no stable global pixel phase. Sample a median per 3×3
+    # source cell and trim the bottom 16 source rows to whole gameplay tiles.
+    width, height = (size * SOURCE_CELL for size in NATIVE_SIZE)
+    native = source.filter(ImageFilter.MedianFilter(SOURCE_CELL)).resize(
+        NATIVE_SIZE, Image.Resampling.NEAREST, box=(0, 0, width, height)
+    )
     return native.quantize(
         colors=64,
         method=Image.Quantize.MEDIANCUT,
@@ -49,21 +56,6 @@ def write_canopies(screen: Image.Image) -> None:
     canopies = Image.new("RGBA", screen.size)
     canopies.paste(screen, (0, 0), mask)
     canopies.save(CANOPIES)
-
-
-def extend_for_camera(native: Image.Image) -> Image.Image:
-    canvas = Image.new("RGBA", (528, MAP_SIZE[1]))
-    canvas.alpha_composite(native, (16, 0))
-    canvas.alpha_composite(native.crop((0, 0, 16, 576)), (0, 0))
-
-    extended = Image.new("RGBA", MAP_SIZE)
-    extended.alpha_composite(canvas, (0, 0))
-    side = canvas.crop((400, 0, 528, MAP_SIZE[1]))
-    mirrored_side = side.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    extended.alpha_composite(mirrored_side, (528, 0))
-    extended.alpha_composite(side, (656, 0))
-    extended.alpha_composite(mirrored_side.crop((0, 0, 32, MAP_SIZE[1])), (784, 0))
-    return extended
 
 
 def make_atlas(screen: Image.Image) -> tuple[Image.Image, list[int]]:
@@ -174,9 +166,9 @@ def write_map(atlas: Image.Image, gids: list[int]) -> None:
         name="Facade left",
         type="collision",
         x="0",
-        y="33",
+        y="0",
         width=str(DOOR[0] - 18),
-        height="40",
+        height=str(FACADE_BASE),
     )
     ET.SubElement(
         objects,
@@ -185,9 +177,9 @@ def write_map(atlas: Image.Image, gids: list[int]) -> None:
         name="Facade right",
         type="collision",
         x=str(DOOR[0] + 18),
-        y="33",
+        y="0",
         width=str(MAP_SIZE[0] - DOOR[0] - 18),
-        height="40",
+        height=str(FACADE_BASE),
     )
     ET.indent(tiled_map)
     ET.ElementTree(tiled_map).write(MAP, encoding="UTF-8", xml_declaration=True)
@@ -197,7 +189,7 @@ def main() -> None:
     for path in (SOURCE, TILED):
         if not path.exists():
             raise SystemExit(f"Missing required source or tool: {path}")
-    screen = extend_for_camera(clean_source())
+    screen = clean_source()
     atlas, gids = make_atlas(screen)
     atlas.save(ATLAS)
     write_map(atlas, gids)
@@ -211,13 +203,10 @@ def main() -> None:
         ],
         check=True,
     )
-    rendered = Image.open(OUTPUT).convert("RGB")
-    rendered.quantize(
-        colors=64,
-        method=Image.Quantize.MEDIANCUT,
-        dither=Image.Dither.NONE,
-    ).convert("RGBA").save(OUTPUT)
-    write_canopies(Image.open(OUTPUT).convert("RGBA"))
+    rendered = Image.open(OUTPUT).convert("RGBA")
+    if rendered.tobytes() != screen.tobytes():
+        raise SystemExit("Tiled raster does not match the native pixel grid")
+    write_canopies(rendered)
     print(
         f"Built {MAP_TILES[0]}x{MAP_TILES[1]} Tiled screen "
         f"with {len(set(gids))} unique tiles"

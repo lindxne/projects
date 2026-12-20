@@ -7,46 +7,63 @@ const INTERIOR_SPAWN := Vector2(192, 207)
 const PICKUP_DISTANCE := 26.0
 const CHEST_PICKUP_DISTANCE := 34.0
 const PICKUP_PRESENTATION_TIME := 1.4
-const EXTERIOR_ZOOM_MIN := 1.5
+const EXTERIOR_ZOOM_MIN := 1.6
 const EXTERIOR_ZOOM_MAX := 3.0
 const EXTERIOR_ZOOM_STEP := 0.25
 const EXTERIOR_TEXTURE := preload("res://assets/mira-exterior.png")
 const MIRA17_SCREEN_TEXTURE := preload("res://assets/mira17-tiled-screen.png")
 const MIRA17_CANOPY_TEXTURE := preload("res://assets/mira17-canopies.png")
-const MIRA17_DOOR_IN_SCREEN := Vector2(344, 73)
-const MIRA17_SCREEN_SIZE := Vector2(512, 384)
+const DUMMY_TEXTURE := preload("res://assets/mira17-dummy.png")
+const BEATEN_DUMMY_TEXTURE := preload("res://assets/mira17-dummy-beaten.png")
+const CHEST_TEXTURE := preload("res://assets/mira17-chest.png")
+const OPEN_CHEST_TEXTURE := preload("res://assets/mira17-chest-open.png")
+const MIRA17_DOOR_IN_SCREEN := Vector2(345, 74)
+const MIRA17_SCREEN_SIZE := Vector2(512, 336)
 const MIRA17_SOLIDS := [
-	[Vector2(0, 33), Vector2(326, 40), "Mira17FacadeLeft"],
-	[Vector2(362, 33), Vector2(150, 40), "Mira17FacadeRight"],
-	[Vector2(-16, 0), Vector2(16, 384), "Mira17WestEdge"],
-	[Vector2(512, 0), Vector2(16, 384), "Mira17EastEdge"],
-	[Vector2(0, 384), Vector2(512, 16), "Mira17SouthEdge"],
-	[Vector2(62, 45), Vector2(52, 52), "Mira17TreeA"],
-	[Vector2(162, 85), Vector2(52, 55), "Mira17TreeB"],
-	[Vector2(432, 85), Vector2(52, 55), "Mira17TreeC"],
-	[Vector2(112, 182), Vector2(48, 60), "Mira17TreeD"],
-	[Vector2(60, 265), Vector2(56, 67), "Mira17TreeE"],
-	[Vector2(430, 188), Vector2(56, 62), "Mira17TreeF"],
-	[Vector2(392, 265), Vector2(56, 67), "Mira17TreeG"],
-	[Vector2(0, 70), Vector2(122, 92), "Mira17Playground"],
-	[Vector2(0, 55), Vector2(150, 20), "Mira17HedgeWest"],
-	[Vector2(172, 55), Vector2(138, 25), "Mira17HedgeMiddle"],
-	[Vector2(382, 58), Vector2(86, 22), "Mira17HedgeEast"],
-	[Vector2(251, 108), Vector2(40, 16), "Mira17BenchNorth"],
-	[Vector2(335, 180), Vector2(48, 16), "Mira17BenchSouth"],
-	[Vector2(232, 136), Vector2(12, 12), "Mira17LampWest"],
-	[Vector2(409, 188), Vector2(12, 14), "Mira17LampEast"],
-	[Vector2(39, 210), Vector2(36, 22), "Mira17Bush0"],
-	[Vector2(191, 200), Vector2(36, 22), "Mira17Bush1"],
-	[Vector2(166, 259), Vector2(36, 22), "Mira17Bush2"],
-	[Vector2(12, 330), Vector2(36, 22), "Mira17Bush3"],
-	[Vector2(156, 326), Vector2(36, 22), "Mira17Bush4"],
-	[Vector2(314, 208), Vector2(36, 22), "Mira17Bush5"],
-	[Vector2(369, 221), Vector2(36, 22), "Mira17Bush6"],
-	[Vector2(327, 287), Vector2(36, 22), "Mira17Bush7"],
-	[Vector2(456, 330), Vector2(36, 22), "Mira17Bush8"],
-	[Vector2(482, 108), Vector2(36, 22), "Mira17Bush9"],
-	[Vector2(242, 70), Vector2(36, 22), "Mira17Bush10"],
+	[Vector2(0, 0), Vector2(327, 60), "Mira17FacadeLeft"],
+	[Vector2(363, 0), Vector2(149, 60), "Mira17FacadeRight"],
+	[Vector2(0, -16), Vector2(512, 16), "Mira17NorthEdge"],
+	[Vector2(-16, 0), Vector2(16, 336), "Mira17WestEdge"],
+	[Vector2(512, 0), Vector2(16, 336), "Mira17EastEdge"],
+	[Vector2(0, 336), Vector2(512, 16), "Mira17SouthEdge"],
+	[Vector2(312, 55), Vector2(13, 20), "Mira17StepsLeft"],
+	[Vector2(365, 55), Vector2(13, 20), "Mira17StepsRight"],
+	[Vector2(356, 58), Vector2(13, 10), "Mira17Cat"],
+	[Vector2(0, 57), Vector2(146, 21), "Mira17HedgeWest"],
+	[Vector2(173, 56), Vector2(136, 18), "Mira17HedgeMiddle"],
+	[Vector2(384, 58), Vector2(79, 22), "Mira17HedgeEast"],
+	[Vector2(487, 58), Vector2(25, 30), "Mira17HedgeFarEast"],
+	[Vector2(72, 62), Vector2(26, 32), "Mira17TreeWest"],
+	[Vector2(170, 99), Vector2(38, 39), "Mira17TreeNorth"],
+	[Vector2(441, 102), Vector2(36, 36), "Mira17TreeEast"],
+	[Vector2(120, 205), Vector2(32, 32), "Mira17TreeSouthwest"],
+	[Vector2(71, 280), Vector2(37, 38), "Mira17TreeFarSouthwest"],
+	[Vector2(436, 206), Vector2(42, 35), "Mira17TreeSoutheast"],
+	[Vector2(397, 282), Vector2(40, 40), "Mira17TreeFarSoutheast"],
+	[Vector2(0, 79), Vector2(71, 46), "Mira17PlaygroundSlide"],
+	[Vector2(71, 98), Vector2(55, 16), "Mira17PlaygroundNorthFence"],
+	[Vector2(0, 122), Vector2(124, 50), "Mira17PlaygroundSwings"],
+	[Vector2(0, 168), Vector2(119, 20), "Mira17PlaygroundSouthFence"],
+	[Vector2(251, 105), Vector2(38, 22), "Mira17BenchNorth"],
+	[Vector2(335, 174), Vector2(50, 23), "Mira17BenchSouth"],
+	[Vector2(289, 103), Vector2(15, 21), "Mira17Trash"],
+	[Vector2(231, 127), Vector2(13, 22), "Mira17LampWest"],
+	[Vector2(409, 180), Vector2(12, 21), "Mira17LampEast"],
+	[Vector2(11, 242), Vector2(36, 31), "Mira17SwanPlanter"],
+	[Vector2(39, 205), Vector2(37, 23), "Mira17BushSouthwest"],
+	[Vector2(188, 194), Vector2(38, 25), "Mira17BushByCrossing"],
+	[Vector2(159, 248), Vector2(36, 24), "Mira17BushByPathWest"],
+	[Vector2(12, 312), Vector2(38, 24), "Mira17BushFarWest"],
+	[Vector2(154, 308), Vector2(39, 28), "Mira17BushBottomWest"],
+	[Vector2(318, 205), Vector2(37, 23), "Mira17BushBelowBench"],
+	[Vector2(365, 211), Vector2(39, 26), "Mira17BushBelowLamp"],
+	[Vector2(324, 271), Vector2(36, 28), "Mira17BushByPathEast"],
+	[Vector2(457, 310), Vector2(38, 26), "Mira17BushBottomEast"],
+	[Vector2(489, 106), Vector2(23, 22), "Mira17BushFarEast"],
+	[Vector2(235, 63), Vector2(35, 22), "Mira17BushByFacade"],
+	[Vector2(274, 74), Vector2(26, 15), "Mira17FlowersBySteps"],
+	[Vector2(105, 66), Vector2(36, 12), "Mira17FlowersWest"],
+	[Vector2(393, 61), Vector2(40, 22), "Mira17FlowersEast"],
 ]
 const INTERIOR_TEXTURE := preload("res://assets/mira-interior.png")
 const EXTERIOR_LAYOUT_PATH := "res://maps/khatezhino-slice.json"
@@ -70,7 +87,7 @@ var player: CharacterBody2D
 var fade_amount := 0.0
 var transitioning := false
 var help_left := 5.0
-var exterior_zoom := 2.25
+var exterior_zoom := 2.0
 var canopy_layer: Node2D
 var microphone_collected := false
 var armor_collected := false
@@ -195,35 +212,21 @@ func _draw_microphone_pickup() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 func _draw_training_dummy() -> void:
-	if dummy_health <= 0:
+	if dummy_health <= 0 and dummy_flash <= 0.0:
 		return
-
-	var flash_color := Color("#fff6cf") if dummy_flash > 0.0 else Color("#b98a55")
-	draw_set_transform(dummy_position)
-	draw_ellipse(Vector2(0, 16), Vector2(11, 4), Color(0.05, 0.07, 0.08, 0.35))
-	draw_rect(Rect2(-3, -2, 6, 25), Color("#4a3024"))
-	draw_rect(Rect2(-12, 5, 24, 5), Color("#4a3024"))
-	draw_circle(Vector2(0, -8), 10.0, flash_color)
-	draw_arc(Vector2.ZERO, 18.0, 0.2, 2.9, 12, Color("#e3b761"), 2.0)
-	draw_set_transform(Vector2.ZERO)
+	var texture := BEATEN_DUMMY_TEXTURE if dummy_health <= 0 else DUMMY_TEXTURE
+	if dummy_flash > 0.0 and dummy_health > 0:
+		draw_ellipse(dummy_position + Vector2(0, -12), Vector2(14, 17), Color("#fff6cf"))
+	draw_grounded_prop(texture, dummy_position, 10)
 
 func _draw_reward_chest() -> void:
-	draw_set_transform(chest_position)
-	draw_ellipse(Vector2(0, 10), Vector2(13, 4), Color(0.05, 0.07, 0.08, 0.35))
-	if chest_opened:
-		draw_rect(Rect2(-13, 1, 26, 13), Color("#74472d"))
-		draw_rect(Rect2(-11, 3, 22, 4), Color("#d3a94f"))
-		draw_rect(Rect2(-13, -12, 26, 9), Color("#9d6438"))
-		draw_line(Vector2(-13, -3), Vector2(-10, -12), Color("#4a3024"), 2.0)
-		draw_line(Vector2(13, -3), Vector2(10, -12), Color("#4a3024"), 2.0)
-	else:
-		var wood := Color("#a86a38") if chest_unlocked else Color("#76503a")
-		var metal := Color("#f0c65c") if chest_unlocked else Color("#8d8377")
-		draw_rect(Rect2(-13, -8, 26, 22), wood)
-		draw_rect(Rect2(-13, -8, 26, 6), wood.lightened(0.12))
-		draw_line(Vector2(-13, -1), Vector2(13, -1), Color("#4a3024"), 2.0)
-		draw_rect(Rect2(-3, -3, 6, 9), metal)
-	draw_set_transform(Vector2.ZERO)
+	var texture := OPEN_CHEST_TEXTURE if chest_opened else CHEST_TEXTURE
+	var tint := Color.WHITE if chest_unlocked else Color("#d8d1c6")
+	draw_grounded_prop(texture, chest_position, 11, tint)
+
+func draw_grounded_prop(texture: Texture2D, position_on_ground: Vector2, bottom: int, tint := Color.WHITE) -> void:
+	var offset := Vector2(-floorf(texture.get_width() / 2.0), bottom - texture.get_height())
+	draw_texture(texture, position_on_ground + offset, tint)
 
 func _draw_ui(canvas: CanvasItem) -> void:
 	var camera: Camera2D = player.get_node("Camera2D")
@@ -481,7 +484,7 @@ func _run_smoke() -> void:
 		push_error("Smoke failed: exterior texture and geometry sizes differ")
 		get_tree().quit(1)
 		return
-	if MIRA17_SCREEN_TEXTURE.get_size() != Vector2(512, 384):
+	if MIRA17_SCREEN_TEXTURE.get_size() != MIRA17_SCREEN_SIZE or MIRA17_CANOPY_TEXTURE.get_size() != MIRA17_SCREEN_SIZE or not Rect2(Vector2.ZERO, MIRA17_SCREEN_SIZE).encloses(Rect2(Vector2.ZERO, VIEWPORT_SIZE / EXTERIOR_ZOOM_MIN)):
 		push_error("Smoke failed: Mira 17 screen has unexpected dimensions")
 		get_tree().quit(1)
 		return
@@ -518,6 +521,15 @@ func _run_smoke() -> void:
 			return
 	for marker: Array in exterior_layout.markers.values():
 		var point := _map_point(marker)
+		if not Rect2(mira17_screen_origin, MIRA17_SCREEN_SIZE).has_point(point):
+			push_error("Smoke failed: exterior marker outside the Mira 17 screen")
+			get_tree().quit(1)
+			return
+		for solid: Array in MIRA17_SOLIDS:
+			if Rect2(mira17_screen_origin + solid[0], solid[1]).has_point(point):
+				push_error("Smoke failed: exterior marker overlaps %s" % solid[2])
+				get_tree().quit(1)
+				return
 		if not Geometry2D.is_point_in_polygon(point, outline):
 			push_error("Smoke failed: marker outside the exterior boundary")
 			get_tree().quit(1)
@@ -535,7 +547,7 @@ func _run_smoke() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var facade_probe := PhysicsPointQueryParameters2D.new()
-	facade_probe.position = exterior_door - Vector2(0, 18)
+	facade_probe.position = exterior_door - Vector2(36, 24)
 	if get_world_2d().direct_space_state.intersect_point(facade_probe).is_empty():
 		push_error("Smoke failed: the wall above the entrance has no collision")
 		get_tree().quit(1)

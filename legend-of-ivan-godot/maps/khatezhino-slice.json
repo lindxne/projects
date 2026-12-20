@@ -6,7 +6,7 @@
   "scale": 3,
   "terrain_grid": 16,
   "boundary": [[16, 0], [1408, 0], [1408, 208], [1424, 208], [1424, 432], [1408, 432], [1408, 704], [1280, 704], [1280, 688], [416, 688], [416, 400], [16, 400]],
-  "markers": {"door": [1102, 373], "spawn": [1102, 380], "microphone": [1010, 409], "dummy": [1097, 392], "chest": [1111, 403]},
+  "markers": {"door": [1102, 373], "spawn": [1102, 388], "microphone": [1090, 394], "dummy": [1074, 402], "chest": [1104, 402]},
   "building_projection": {"apartments": [6, 16], "house": [4, 12], "church": [5, 16], "yes": [4, 10]},
   "art_anchors": {"playground": [921, 371]},
   "labels": [

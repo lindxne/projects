@@ -533,63 +533,8 @@ def make_interior():
     image.save(ASSETS / "mira-interior.png", optimize=True)
 
 
-def make_lindon():
-    sheet = Image.new("RGBA", (32 * 8, 32), (0, 0, 0, 0))
-    for frame in range(8):
-        direction = frame // 2
-        step = frame % 2
-        image = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(image)
-        ox = 0 if step == 0 else 1
-        hair = "#171820"
-        skin = "#e3b18f"
-        shirt = "#f3eee1"
-        shirt_dark = "#d8d2c7"
-        pants = "#31343d"
-        shoes = "#372a35"
-        outline = INK
-        if direction == 0:  # down
-            draw.rectangle((11, 5, 21, 13), fill=hair, outline=outline)
-            draw.rectangle((12, 9, 20, 15), fill=skin, outline=outline)
-            draw.point((14, 12), fill=outline)
-            draw.point((18, 12), fill=outline)
-        elif direction == 3:  # up
-            draw.rectangle((11, 6, 21, 15), fill=hair, outline=outline)
-            draw.rectangle((12, 12, 20, 15), fill=skin)
-        elif direction == 1:  # left
-            draw.rectangle((10, 6, 20, 14), fill=hair, outline=outline)
-            draw.rectangle((10, 10, 18, 15), fill=skin, outline=outline)
-            draw.point((11, 12), fill=outline)
-        else:  # right
-            draw.rectangle((12, 6, 22, 14), fill=hair, outline=outline)
-            draw.rectangle((14, 10, 22, 15), fill=skin, outline=outline)
-            draw.point((20, 12), fill=outline)
-        draw.rectangle((10, 15, 22, 23), fill=shirt, outline=outline)
-        draw.rectangle((10, 21, 22, 24), fill=shirt_dark)
-        # Black headphones around Lindon's neck, based on the supplied portrait.
-        draw.line((11, 17, 21, 17), fill="#20232b", width=2)
-        draw.rectangle((9, 17, 12, 22), fill="#20232b", outline=outline)
-        draw.rectangle((20, 17, 23, 22), fill="#20232b", outline=outline)
-        if step == 0:
-            draw.rectangle((11, 24, 15, 28), fill=pants, outline=outline)
-            draw.rectangle((18, 24, 22, 28), fill=pants, outline=outline)
-            draw.rectangle((10, 28, 15, 29), fill=shoes)
-            draw.rectangle((18, 28, 23, 29), fill=shoes)
-        else:
-            draw.rectangle((10 + ox, 24, 14 + ox, 29), fill=pants, outline=outline)
-            draw.rectangle((18 - ox, 24, 22 - ox, 27), fill=pants, outline=outline)
-            draw.rectangle((9 + ox, 29, 14 + ox, 30), fill=shoes)
-            draw.rectangle((18 - ox, 27, 23 - ox, 29), fill=shoes)
-        # Microphone stays visible on the near hand.
-        draw.line((22, 18, 25, 24), fill="#252a34", width=2)
-        draw.ellipse((21, 16, 24, 19), fill="#9da6ad", outline=outline)
-        sheet.alpha_composite(image, (frame * 32, 0))
-    sheet.save(ASSETS / "lindon-sheet.png", optimize=True)
-
-
 if __name__ == "__main__":
     ASSETS.mkdir(parents=True, exist_ok=True)
     make_exterior()
     make_interior()
-    make_lindon()
-    print("Generated original pixel-art exterior, interior, and Lindon sprite sheet.")
+    print("Generated original pixel-art exterior and interior.")
