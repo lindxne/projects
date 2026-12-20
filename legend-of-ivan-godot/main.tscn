@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource path="res://scripts/main.gd" type="Script" id="1"]
 [ext_resource path="res://scripts/player.gd" type="Script" id="2"]
+[ext_resource path="res://assets/ivan-sheet.png" type="Texture2D" id="3"]
 
 [sub_resource type="CapsuleShape2D" id="PlayerShape"]
 radius = 7.0
@@ -11,14 +12,19 @@ height = 18.0
 script = ExtResource("1")
 
 [node name="Player" type="CharacterBody2D" parent="."]
-position = Vector2(800, 402)
+position = Vector2(390, 330)
 script = ExtResource("2")
 
+[node name="Sprite2D" type="Sprite2D" parent="Player"]
+texture_filter = 1
+texture = ExtResource("3")
+hframes = 8
+
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]
-position = Vector2(0, 6)
+position = Vector2(0, 12)
 shape = SubResource("PlayerShape")
 
 [node name="Camera2D" type="Camera2D" parent="Player"]
-position = Vector2(0, -6)
+position = Vector2(0, -12)
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
