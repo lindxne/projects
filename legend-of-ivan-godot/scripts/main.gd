@@ -11,6 +11,8 @@ const EXTERIOR_ZOOM_MIN := 1.0
 const EXTERIOR_ZOOM_MAX := 3.0
 const EXTERIOR_ZOOM_STEP := 0.25
 const EXTERIOR_TEXTURE := preload("res://assets/mira-exterior.png")
+const MIRA17_SCREEN_TEXTURE := preload("res://assets/mira17-tiled-screen.png")
+const MIRA17_DOOR_IN_SCREEN := Vector2(346, 219)
 const INTERIOR_TEXTURE := preload("res://assets/mira-interior.png")
 const EXTERIOR_LAYOUT_PATH := "res://maps/khatezhino-slice.json"
 
@@ -21,6 +23,7 @@ var exterior_spawn: Vector2
 var dummy_position: Vector2
 var chest_position: Vector2
 var microphone_pickup_position: Vector2
+var mira17_screen_origin: Vector2
 var inside := false
 var nearby_door := false
 var message := ""
@@ -32,7 +35,7 @@ var player: CharacterBody2D
 var fade_amount := 0.0
 var transitioning := false
 var help_left := 5.0
-var exterior_zoom := 2.0
+var exterior_zoom := 2.25
 var microphone_collected := false
 var armor_collected := false
 var chest_unlocked := false
@@ -47,6 +50,7 @@ func _ready() -> void:
 	exterior_size = _map_point([exterior_layout.width, exterior_layout.height])
 	exterior_door = _map_point(exterior_layout.markers.door)
 	exterior_spawn = _map_point(exterior_layout.markers.spawn)
+	mira17_screen_origin = exterior_door - MIRA17_DOOR_IN_SCREEN
 	dummy_position = _map_point(exterior_layout.markers.dummy)
 	chest_position = _map_point(exterior_layout.markers.chest)
 	microphone_pickup_position = _map_point(exterior_layout.markers.microphone)
@@ -100,6 +104,7 @@ func _draw() -> void:
 	var size := INTERIOR_SIZE if inside else exterior_size
 	draw_texture_rect(texture, Rect2(Vector2.ZERO, size), false)
 	if not inside:
+		draw_texture(MIRA17_SCREEN_TEXTURE, mira17_screen_origin)
 		_draw_exterior_labels()
 		_draw_training_dummy()
 		_draw_reward_chest()
@@ -184,7 +189,7 @@ func _draw_ui() -> void:
 		draw_rect(Rect2(m - Vector2(8, 13), Vector2(message_width + 16, 21)), Color(0.04, 0.055, 0.06, 0.92))
 		draw_string(ThemeDB.fallback_font, m, message, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffe28a"))
 	if pickup_presenting:
-		var title_position := camera_pos + Vector2(view_size.x * 0.5 - 92, view_size.y * 0.72)
+		var title_position := camera_pos + Vector2(view_size.x * 0.5 - 92, view_size.y * 0.18)
 		draw_rect(Rect2(title_position - Vector2(10, 16), Vector2(184, 28)), Color(0.04, 0.055, 0.06, 0.94))
 		draw_rect(Rect2(title_position - Vector2(10, 16), Vector2(184, 28)), Color("#d3a94f"), false, 1.0)
 		draw_string(ThemeDB.fallback_font, title_position, pickup_title, HORIZONTAL_ALIGNMENT_CENTER, 164, 11, Color("#ffe28a"))
@@ -195,6 +200,11 @@ func _build_exterior_collision() -> void:
 		_add_map_polygon(feature.points, "OSM%d" % int(feature.id), CollisionPolygon2D.BUILD_SOLIDS)
 		for face: Array in _building_facades(feature):
 			_add_map_polygon(face, "Facade%d" % int(feature.id), CollisionPolygon2D.BUILD_SOLIDS)
+	_add_solid(Rect2(mira17_screen_origin + Vector2(0, 179), Vector2(328, 40)), "Mira17FacadeLeft")
+	_add_solid(Rect2(mira17_screen_origin + Vector2(364, 179), Vector2(452, 40)), "Mira17FacadeRight")
+	_add_solid(Rect2(mira17_screen_origin + Vector2(154, 0), Vector2(12, 432)), "Mira17WestEdge")
+	_add_solid(Rect2(mira17_screen_origin + Vector2(644, 0), Vector2(24, 432)), "Mira17EastEdge")
+	_add_solid(Rect2(mira17_screen_origin + Vector2(150, 330), Vector2(518, 24)), "Mira17SouthEdge")
 	_add_solid(Rect2(chest_position - Vector2(15, 10), Vector2(30, 22)), "RewardChest")
 	_add_map_polygon(exterior_layout.boundary, "SliceBoundary", CollisionPolygon2D.BUILD_SEGMENTS)
 	_add_world_bounds(exterior_size)
@@ -405,6 +415,14 @@ func _road_segment_hits_building(start: Vector2, end: Vector2) -> bool:
 func _run_smoke() -> void:
 	if EXTERIOR_TEXTURE.get_size() != exterior_size:
 		push_error("Smoke failed: exterior texture and geometry sizes differ")
+		get_tree().quit(1)
+		return
+	if MIRA17_SCREEN_TEXTURE.get_size() != Vector2(816, 432):
+		push_error("Smoke failed: Mira 17 screen has unexpected dimensions")
+		get_tree().quit(1)
+		return
+	if mira17_screen_origin + MIRA17_DOOR_IN_SCREEN != exterior_door:
+		push_error("Smoke failed: Mira 17 screen door is not aligned to map geometry")
 		get_tree().quit(1)
 		return
 	for building: Dictionary in exterior_layout.buildings:
