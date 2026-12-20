@@ -148,7 +148,8 @@ func _draw_interior() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(36, 44), "Подъезд Мира, 17", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#f9f1db"))
 
 func _draw_ui() -> void:
-	var camera_pos := player.position - Vector2(320, 180)
+	var camera: Camera2D = player.get_node("Camera2D")
+	var camera_pos := camera.get_screen_center_position() - Vector2(320, 180)
 	var panel := Rect2(camera_pos + Vector2(12, 12), Vector2(310, 57))
 	draw_rect(panel, Color(0.06, 0.08, 0.09, 0.86))
 	draw_string(ThemeDB.fallback_font, panel.position + Vector2(12, 21), "WASD / стрелки: идти   J / Пробел: микрофон", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#f3f0d5"))
