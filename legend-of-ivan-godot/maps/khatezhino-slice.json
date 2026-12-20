@@ -6,8 +6,8 @@
   "scale": 3,
   "terrain_grid": 16,
   "boundary": [[16, 0], [1408, 0], [1408, 208], [1424, 208], [1424, 432], [1408, 432], [1408, 704], [1280, 704], [1280, 688], [416, 688], [416, 400], [16, 400]],
-  "markers": {"door": [1102, 377], "spawn": [1102, 396], "microphone": [1047, 398], "dummy": [980, 509], "chest": [1057, 509]},
-  "building_projection": {"apartments": [6, 40], "house": [4, 16], "church": [5, 16], "yes": [4, 10]},
+  "markers": {"door": [1102, 353], "spawn": [1102, 372], "microphone": [1047, 374], "dummy": [980, 509], "chest": [1057, 509]},
+  "building_projection": {"apartments": [6, 16], "house": [4, 12], "church": [5, 16], "yes": [4, 10]},
   "art_anchors": {"playground": [921, 371]},
   "labels": [
     {"text": "ул. Мира", "point": [1097, 83], "kind": "street"},

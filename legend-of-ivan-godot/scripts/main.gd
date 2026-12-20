@@ -7,9 +7,9 @@ const INTERIOR_SPAWN := Vector2(192, 207)
 const PICKUP_DISTANCE := 26.0
 const CHEST_PICKUP_DISTANCE := 34.0
 const PICKUP_PRESENTATION_TIME := 1.4
-const EXTERIOR_ZOOM_MIN := 0.75
-const EXTERIOR_ZOOM_MAX := 1.5
-const EXTERIOR_ZOOM_STEP := 0.1
+const EXTERIOR_ZOOM_MIN := 1.0
+const EXTERIOR_ZOOM_MAX := 3.0
+const EXTERIOR_ZOOM_STEP := 0.25
 const EXTERIOR_TEXTURE := preload("res://assets/mira-exterior.png")
 const INTERIOR_TEXTURE := preload("res://assets/mira-interior.png")
 const EXTERIOR_LAYOUT_PATH := "res://maps/khatezhino-slice.json"
@@ -32,7 +32,7 @@ var player: CharacterBody2D
 var fade_amount := 0.0
 var transitioning := false
 var help_left := 5.0
-var exterior_zoom := 1.0
+var exterior_zoom := 2.0
 var microphone_collected := false
 var armor_collected := false
 var chest_unlocked := false
@@ -51,6 +51,7 @@ func _ready() -> void:
 	chest_position = _map_point(exterior_layout.markers.chest)
 	microphone_pickup_position = _map_point(exterior_layout.markers.microphone)
 	player.position = exterior_spawn
+	player.get_node("Camera2D").zoom = Vector2.ONE * exterior_zoom
 	player.microphone_swung.connect(_on_microphone_swung)
 	_build_exterior_collision()
 	_set_camera_limits(exterior_size)

@@ -97,19 +97,18 @@ def draw_building_facades(tile, points, projection, apartment, mira, eave, entra
                           for u, y in ((u0, y0), (u1, y0), (u1, y1), (u0, y1))], fill=color)
 
         side = ax == bx
-        floors = 5 if apartment else (2 if dy >= 16 else 1)
-        pitch = dy / floors
+        # Like Minish Cap exteriors, the roof carries the building's apparent
+        # height. The wall is one readable frontage, not a literal elevation
+        # with every real-world floor stacked into the top-down view.
         face(0, 0, 1, dy, "#bd916a" if side else "#f6d48a" if mira else "#efc58d")
         face(0, 0, 1, 1, eave)
         face(0, dy - 2, 1, dy, "#945e4c")
         if side:
-            for row in range(1, floors):
-                at = round(row * pitch)
-                face(.06, at, .94, at, "#a87653")
+            face(.08, 4, .92, 5, "#d8ad75")
             continue
 
         span = bx - ax
-        bays = max(1, span // (17 if apartment else 13))
+        bays = max(1, span // (19 if apartment else 15))
         entrance_u = None
         if entrance is not None:
             x, y = entrance
@@ -123,33 +122,27 @@ def draw_building_facades(tile, points, projection, apartment, mira, eave, entra
                 bay == bays // 2 if not apartment or bays <= 4 else bay % 4 == 1)
             if mira:
                 face(left + inset, 2, left + 3 * inset, dy - 3, "#dd9756")
-            for row in range(floors):
-                if is_entrance and row == floors - 1:
-                    continue
-                top = min(round(row * pitch) + 2, dy - 6)
-                half_window = min(4, span / bays * .26) / span
-                face(center - half_window, top, center + half_window, top + 2, "#35536b")
+            if not is_entrance:
+                top = max(3, dy // 3)
+                half_window = min(4, span / bays * .28) / span
+                face(center - half_window, top, center + half_window, top + 4, "#35536b")
                 face(center - half_window, top, center + half_window, top, "#a4c4be")
-                face(center, top + 1, center, top + 2, "#638fa0")
-                if apartment and not (is_entrance and row == floors - 2):
-                    half_slab = min(5, span / bays * .35) / span
-                    face(center - half_slab, top + 3, center + half_slab, top + 4,
+                face(center, top + 1, center, top + 3, "#638fa0")
+                if apartment:
+                    half_slab = min(5, span / bays * .37) / span
+                    face(center - half_slab, top + 5, center + half_slab, top + 6,
                          "#82354d" if mira else "#a87653")
 
             if is_entrance:
                 center = entrance_u if entrance_u is not None else center
                 half_door = min(3, span / bays * .26) / span
                 half_canopy = min(5, span / bays * .41) / span
-                face(center - half_door, max(1, dy - 10), center + half_door, dy - 1, "#64424b")
+                face(center - half_door, max(1, dy - 11), center + half_door, dy - 1, "#64424b")
                 face(center, dy - 6, center, dy - 5, CREAM)
-                face(center - half_canopy, max(1, dy - 11), center + half_canopy, max(2, dy - 10),
+                face(center - half_canopy, max(1, dy - 12), center + half_canopy, max(2, dy - 11),
                      "#82354d" if mira else eave)
-                face(center - half_canopy, max(1, dy - 11), center + half_canopy, max(1, dy - 11), "#d89163")
+                face(center - half_canopy, max(1, dy - 12), center + half_canopy, max(1, dy - 12), "#d89163")
                 face(center - half_canopy, dy, center + half_canopy, dy, CREAM)
-        for row in range(1, floors):
-            at = round(row * pitch) - 1
-            if row < floors - 1:
-                face(0, at, 1, at, "#dab47a")
 
 
 def draw_map_building(image, feature, markers, projection):
