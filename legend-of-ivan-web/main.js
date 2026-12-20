@@ -92,10 +92,6 @@ class Village extends Phaser.Scene {
     if (this.dialog) {
       this.dialog.index++
       if (this.dialog.index >= this.dialog.point.lines.length) {
-        if (this.dialog.point.id === 'keeper' && !this.gotMic) {
-          this.gotMic = true
-          $('goal').textContent = 'С микрофоном — на юго-запад, к опушке'
-        }
         this.closeDialog()
         return
       }
@@ -103,6 +99,10 @@ class Village extends Phaser.Scene {
       const point = nearestPoint(this.hero.x, this.hero.y)
       if (!point) return
       this.dialog = { point, index: 0 }
+    }
+    if (this.dialog.index === this.dialog.point.micOffer && !this.gotMic) {
+      this.gotMic = true
+      $('goal').textContent = 'С микрофоном — на юго-запад, к опушке'
     }
     $('speaker').textContent = this.dialog.point.name
     $('line').textContent = this.dialog.point.lines[this.dialog.index]
