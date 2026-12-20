@@ -92,8 +92,9 @@ func _draw_ui() -> void:
 
 func _build_exterior_collision() -> void:
 	_clear_solids()
-	_add_solid(Rect2(1440, 1005, 522, 165), "Mira17ATop")
-	_add_solid(Rect2(1440, 1005, 168, 600), "Mira17ASide")
+	_add_solid(Rect2(1440, 1005, 840, 165), "Mira17ATop")
+	_add_solid(Rect2(1440, 1005, 522, 600), "Mira17ASide")
+	_add_solid(Rect2(2190, 1350, 534, 450), "Mira17Upper")
 	_add_solid(Rect2(2535, 1350, 189, 636), "Mira17Side")
 	_add_solid(Rect2(2190, 1800, 594, 186), "Mira17Bottom")
 	_add_solid(Rect2(2445, 1005, 360, 144), "NorthApartment")
